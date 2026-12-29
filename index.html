@@ -44,11 +44,13 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #menuClose{width:40px;height:40px;padding:0;font-size:1.4rem;background:var(--bg);color:var(--acc);border-color:var(--acc)}
 .sommaire-links{display:flex;flex-direction:column;gap:8px}
 #sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:.9rem}
-#pageView{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px}
-#backButton{align-self:flex-start;background:var(--panel);color:var(--acc);border-color:var(--acc)}
-#pageTitle{margin:0;font-size:1.4rem}
+#pageView{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:16px}
+#appBar{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
+#backButton{background:var(--acc);color:var(--bg);border-color:var(--acc);min-width:44px}
+#pageTitle{margin:0;font-size:1.2rem}
 #pageContent{width:100%}
-#pageContent iframe{width:100%;height:60vh;border:0;border-radius:12px}
+.app-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+#pageContent iframe{width:100%;height:50vh;border:0;border-radius:12px}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -61,7 +63,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 12</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 13</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -92,9 +94,11 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 </div>
 </aside>
 <section id="pageView" hidden>
-<button id="backButton" type="button">← Retour</button>
+<div id="appBar">
+<button id="backButton" type="button" aria-label="Retour">← Retour</button>
 <h2 id="pageTitle"></h2>
-<div id="pageContent"></div>
+</div>
+<div id="pageContent" class="app-card"></div>
 </section>
 <script>
 (() => {
