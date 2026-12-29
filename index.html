@@ -79,19 +79,31 @@ textarea{min-height:120px;resize:vertical}
 .note-item{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .news-categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .news-categories button{min-height:44px;padding:8px 12px}
+body.pin-locked > :not(#pinView){display:none!important}
+#pinView{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center}
+#pinInput{max-width:240px;text-align:center;font-size:1.5rem;letter-spacing:.5em}
+#pinSubmit{max-width:240px}
+#pinError{color:#ef4444;min-height:1.3em;margin:0}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:380px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
+<div id="pinView" hidden>
+<h2 id="pinTitle">Jarvis est bloqué</h2>
+<p id="pinText">Entre ton digicode à 4 chiffres.</p>
+<input id="pinInput" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="Digicode Jarvis">
+<button id="pinSubmit" type="button">Déverrouiller</button>
+<p id="pinError" role="alert"></p>
+</div>
 <button id="shutdownButton" type="button">shutdown</button>
 <div id="homeView">
 <header>
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 21</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 22</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -128,6 +140,11 @@ textarea{min-height:120px;resize:vertical}
 <input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off" required aria-required="true">
 <button id="saveGroqKey" type="button">Activer</button>
 <p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. Elle sera enregistrée dans ce navigateur.</p>
+</details>
+<details id="pinSettings">
+<summary>Digicode Jarvis</summary>
+<p id="pinStatus">Ton digicode est enregistré dans ce navigateur.</p>
+<button id="showPin" type="button">Voir le digicode</button>
 </details>
 </aside>
 <section id="pageView" hidden>
@@ -199,6 +216,14 @@ textarea{min-height:120px;resize:vertical}
   const pageTitle = byId('pageTitle');
   const pageContent = byId('pageContent');
   const backButton = byId('backButton');
+  const pinView = byId('pinView');
+  const pinInput = byId('pinInput');
+  const pinSubmit = byId('pinSubmit');
+  const pinTitle = byId('pinTitle');
+  const pinText = byId('pinText');
+  const pinError = byId('pinError');
+  const showPinButton = byId('showPin');
+  const pinStatus = byId('pinStatus');
 
   const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const clean = value => value.replace(/\s+/g, ' ').trim();
@@ -221,6 +246,63 @@ textarea{min-height:120px;resize:vertical}
     shutdownButton.disabled = !enabled;
     quickButtons.forEach(button => { button.disabled = !enabled; });
     if (!enabled && systemsPaused) setSommaireOpen(false);
+  }
+
+  function getStoredPin() {
+    try { return localStorage.getItem('jarvis_pin') || ''; } catch (error) { return ''; }
+  }
+
+  function setPinUnlocked(unlocked) {
+    if (unlocked) {
+      try { sessionStorage.setItem('jarvis_pin_unlocked', 'true'); } catch (error) {}
+      pinView.hidden = true;
+      if (document.body && document.body.classList) document.body.classList.remove('pin-locked');
+      return;
+    }
+    pinView.hidden = false;
+    if (document.body && document.body.classList) document.body.classList.add('pin-locked');
+    pinInput.value = '';
+    pinError.textContent = '';
+    setTimeout(() => pinInput.focus(), 0);
+  }
+
+  function showPinSetup() {
+    pinTitle.textContent = 'Choisis ton digicode';
+    pinText.textContent = 'Choisis 4 chiffres pour bloquer Jarvis.';
+    pinSubmit.textContent = 'Enregistrer';
+    setPinUnlocked(false);
+  }
+
+  function showPinLock() {
+    pinTitle.textContent = 'Jarvis est bloqué';
+    pinText.textContent = 'Entre ton digicode à 4 chiffres.';
+    pinSubmit.textContent = 'Déverrouiller';
+    setPinUnlocked(false);
+  }
+
+  function handlePinSubmit() {
+    const value = pinInput.value.trim();
+    if (!/^\d{4}$/.test(value)) {
+      pinError.textContent = 'Entre 4 chiffres.';
+      return;
+    }
+    const storedPin = getStoredPin();
+    if (!storedPin) {
+      try { localStorage.setItem('jarvis_pin', value); } catch (error) {}
+      setPinUnlocked(true);
+      return;
+    }
+    if (value === storedPin) setPinUnlocked(true);
+    else pinError.textContent = 'Digicode incorrect.';
+  }
+
+  function initPin() {
+    if (!pinView || !pinInput || !pinSubmit) return;
+    let unlocked = false;
+    try { unlocked = sessionStorage.getItem('jarvis_pin_unlocked') === 'true'; } catch (error) {}
+    if (!getStoredPin()) showPinSetup();
+    else if (!unlocked) showPinLock();
+    else setPinUnlocked(true);
   }
 
   function startShutdown() {
@@ -738,6 +820,14 @@ textarea{min-height:120px;resize:vertical}
   menuClose.addEventListener('click', () => setSommaireOpen(false));
   menuBackdrop.addEventListener('click', () => setSommaireOpen(false));
   shutdownButton.addEventListener('click', startShutdown);
+  if (showPinButton) showPinButton.addEventListener('click', () => {
+    const storedPin = getStoredPin();
+    pinStatus.textContent = storedPin ? `Ton digicode est ${storedPin}.` : 'Aucun digicode enregistré.';
+  });
+  if (pinView && pinInput && pinSubmit) {
+    pinSubmit.addEventListener('click', handlePinSubmit);
+    pinInput.addEventListener('keydown', event => { if (event.key === 'Enter') handlePinSubmit(); });
+  }
 
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
@@ -825,6 +915,7 @@ textarea{min-height:120px;resize:vertical}
   } else {
     setJarvisEnabled(false);
   }
+  initPin();
   requestAnimationFrame(draw);
 })();
 </script>
