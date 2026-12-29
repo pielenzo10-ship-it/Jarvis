@@ -71,7 +71,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 16</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 17</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -372,7 +372,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({
-        model: 'llama-3.1-8b-instant',
+        model: 'openai/gpt-oss-20b',
         messages: [
           {role: 'system', content: 'Tu es Jarvis, un assistant vocal en français. Réponds en 1 à 3 phrases, simplement, sans mise en forme.'},
           {role: 'user', content: question}
