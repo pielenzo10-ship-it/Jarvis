@@ -29,3 +29,16 @@ Après avoir poussé le code sur GitHub et configuré les secrets dans Mistral S
 cd jarvis
 mistral deploy --name jarvis --yes
 ```
+
+## Version mobile gratuite avec GitHub Pages
+
+La page `index.html` à la racine est une version autonome de Jarvis pour téléphone. Elle utilise la reconnaissance vocale et la synthèse vocale du navigateur, sans clé API. L’application Mistral existante reste dans `jarvis/`.
+
+Pour la publier gratuitement :
+
+1. Fusionne la pull request dans `main`.
+2. Ouvre **Settings → Pages** du dépôt GitHub.
+3. Choisis **Deploy from a branch**, puis **main / (root)** et **Save**.
+4. Ouvre l’adresse affichée par GitHub, généralement `https://pielenzo10-ship-it.github.io/Jarvis/`.
+
+La dictée vocale dépend du navigateur. Chrome sur Android est le choix le plus fiable ; sur iPhone, utilise le champ de texte si le micro n’est pas disponible.
