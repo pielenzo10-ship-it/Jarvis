@@ -1,0 +1,529 @@
+(() => {
+  const storageGet = (key, fallback) => {
+    try {
+      const value = localStorage.getItem(key);
+      return value ? JSON.parse(value) : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  };
+  const storageSet = (key, value) => {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch (error) {}
+  };
+  const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const make = (tag, className, text) => {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = text;
+    return element;
+  };
+  const makeButton = (label, onClick) => {
+    const button = make('button', '', label);
+    button.type = 'button';
+    button.addEventListener('click', onClick);
+    return button;
+  };
+  const fetchJson = async url => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  };
+  const coreThemes = {
+    orange: {particle: '255,190,60', sphere: '255,166,0', spoke: '255,190,0', ring: '255,176,0', ringShadow: '255,170,0', coreStart: '255,240,180', coreMid: '255,200,80', coreEnd: '255,140,0', coreDot: '255,245,200'},
+    blue: {particle: '120,200,255', sphere: '111,211,255', spoke: '111,211,255', ring: '80,170,255', ringShadow: '80,170,255', coreStart: '220,245,255', coreMid: '120,210,255', coreEnd: '0,120,255', coreDot: '235,250,255'},
+    green: {particle: '120,255,170', sphere: '80,220,140', spoke: '80,220,140', ring: '60,200,120', ringShadow: '60,200,120', coreStart: '230,255,240', coreMid: '140,255,190', coreEnd: '0,160,90', coreDot: '240,255,245'},
+    violet: {particle: '210,160,255', sphere: '190,120,255', spoke: '190,120,255', ring: '170,100,255', ringShadow: '170,100,255', coreStart: '245,230,255', coreMid: '210,160,255', coreEnd: '130,60,220', coreDot: '250,240,255'}
+  };
+  let coreTheme = storageGet('jarvis_core_theme', 'orange');
+  if (!coreThemes[coreTheme]) coreTheme = 'orange';
+  const defaultFlashcards = [
+    {question: 'Quelle est la capitale de la France ?', answer: 'Paris'},
+    {question: 'Combien de jours dans une semaine ?', answer: '7'},
+    {question: 'Que signifie « bonjour » en anglais ?', answer: 'Hello'},
+    {question: 'Quelle planète est la plus proche du Soleil ?', answer: 'Mercure'}
+  ];
+  let flashcards = storageGet('jarvis_flashcards', defaultFlashcards);
+  if (!Array.isArray(flashcards) || !flashcards.length) flashcards = defaultFlashcards;
+  let flashcardIndex = 0;
+  let flashcardFlipped = false;
+  let notes = storageGet('jarvis_notes', []);
+  if (!Array.isArray(notes)) notes = [];
+  let voiceCommands = storageGet('jarvis_voice_commands', []);
+  if (!Array.isArray(voiceCommands)) voiceCommands = [];
+  let countdownTimer = null;
+  let memoryTimer = null;
+
+  function stopTimers() {
+    if (countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    if (memoryTimer) {
+      clearTimeout(memoryTimer);
+      memoryTimer = null;
+    }
+  }
+
+  function renderFlashcards(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Touche la carte pour voir la réponse.'));
+    const card = make('div', 'feature-card flashcard');
+    const renderCard = () => {
+      card.replaceChildren();
+      const current = flashcards[flashcardIndex];
+      card.append(make('div', '', flashcardFlipped ? current.answer : current.question));
+      card.append(make('small', '', `${flashcardIndex + 1} / ${flashcards.length} · ${flashcardFlipped ? 'Réponse' : 'Question'}`));
+    };
+    renderCard();
+    card.addEventListener('click', () => {
+      flashcardFlipped = !flashcardFlipped;
+      renderCard();
+    });
+    content.append(card);
+    const actions = make('div', 'feature-actions');
+    actions.append(makeButton('Précédent', () => {
+      flashcardIndex = (flashcardIndex - 1 + flashcards.length) % flashcards.length;
+      flashcardFlipped = false;
+      renderCard();
+    }));
+    actions.append(makeButton('Suivant', () => {
+      flashcardIndex = (flashcardIndex + 1) % flashcards.length;
+      flashcardFlipped = false;
+      renderCard();
+    }));
+    content.append(actions);
+    const form = make('div', 'feature-form');
+    const questionInput = make('input');
+    questionInput.placeholder = 'Ta question';
+    questionInput.setAttribute('aria-label', 'Ta question de flashcard');
+    const answerInput = make('input');
+    answerInput.placeholder = 'Ta réponse';
+    answerInput.setAttribute('aria-label', 'Ta réponse de flashcard');
+    form.append(questionInput);
+    form.append(answerInput);
+    form.append(makeButton('Ajouter une carte', () => {
+      const question = questionInput.value.trim();
+      const answer = answerInput.value.trim();
+      if (!question || !answer) return;
+      flashcards.push({question, answer});
+      storageSet('jarvis_flashcards', flashcards);
+      questionInput.value = '';
+      answerInput.value = '';
+      flashcardIndex = flashcards.length - 1;
+      flashcardFlipped = false;
+      renderCard();
+    }));
+    content.append(form);
+  }
+
+  function renderThemes(content, context) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Choisis la couleur du noyau 3D.'));
+    const grid = make('div', 'theme-grid');
+    for (const [name, label] of [['orange', 'Orange'], ['blue', 'Bleu'], ['green', 'Vert'], ['violet', 'Violet']]) {
+      const button = makeButton(label, () => {
+        coreTheme = name;
+        storageSet('jarvis_core_theme', name);
+        for (const child of grid.children) child.setAttribute('aria-pressed', String(child.textContent === label));
+        if (context.redraw) context.redraw();
+      });
+      button.setAttribute('aria-pressed', String(coreTheme === name));
+      grid.append(button);
+    }
+    content.append(grid);
+  }
+
+  function renderNotes(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Les notes et la date fonctionnent sans connexion.'));
+    const form = make('div', 'feature-form');
+    const input = make('input');
+    input.placeholder = 'Ta note';
+    input.setAttribute('aria-label', 'Ta note');
+    form.append(input);
+    form.append(makeButton('Ajouter la note', () => {
+      const text = input.value.trim();
+      if (!text) return;
+      notes.push({id: Date.now(), text});
+      storageSet('jarvis_notes', notes);
+      input.value = '';
+      renderNotes(content);
+    }));
+    content.append(form);
+    const list = make('div');
+    for (const note of notes) {
+      const item = make('div', 'feature-card note-item');
+      item.append(make('span', '', note.text));
+      item.append(makeButton('Supprimer', () => {
+        notes = notes.filter(entry => entry.id !== note.id);
+        storageSet('jarvis_notes', notes);
+        renderNotes(content);
+      }));
+      list.append(item);
+    }
+    if (!notes.length) list.append(make('p', '', 'Aucune note pour le moment.'));
+    content.append(list);
+  }
+
+  const voiceActions = [
+    ['weather', 'Météo'],
+    ['today', 'Actualités du jour'],
+    ['map', 'Carte'],
+    ['date', 'Date'],
+    ['flashcards', 'Flashcards'],
+    ['notes', 'Notes'],
+    ['games', 'Jeux'],
+    ['countdown', 'Compte à rebours'],
+    ['images', 'Images'],
+    ['summarize', 'Résumé'],
+    ['news', 'Actualités par catégorie'],
+    ['search', 'Recherche Google']
+  ];
+
+  function renderVoiceCommands(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Crée une phrase vocale qui ouvre une page ou lance une recherche.'));
+    const form = make('div', 'feature-form');
+    const phraseInput = make('input');
+    phraseInput.placeholder = 'Phrase vocale';
+    phraseInput.setAttribute('aria-label', 'Phrase vocale');
+    const queryInput = make('input');
+    queryInput.placeholder = 'Recherche Google facultative';
+    queryInput.setAttribute('aria-label', 'Recherche Google facultative');
+    const select = make('select');
+    select.setAttribute('aria-label', 'Action de la commande');
+    for (const [value, label] of voiceActions) {
+      const option = make('option', '', label);
+      option.value = value;
+      select.append(option);
+    }
+    form.append(phraseInput);
+    form.append(queryInput);
+    form.append(select);
+    form.append(makeButton('Ajouter la commande', () => {
+      const phrase = phraseInput.value.trim();
+      if (!phrase) return;
+      voiceCommands.push({phrase, action: select.value || 'weather', query: queryInput.value.trim()});
+      storageSet('jarvis_voice_commands', voiceCommands);
+      phraseInput.value = '';
+      queryInput.value = '';
+      renderVoiceCommands(content);
+    }));
+    content.append(form);
+    const list = make('div');
+    for (const command of voiceCommands) {
+      const item = make('div', 'feature-card note-item');
+      item.append(make('span', '', `${command.phrase} → ${command.action === 'search' ? 'Google' : command.action}`));
+      item.append(makeButton('Supprimer', () => {
+        voiceCommands = voiceCommands.filter(entry => entry.phrase !== command.phrase);
+        storageSet('jarvis_voice_commands', voiceCommands);
+        renderVoiceCommands(content);
+      }));
+      list.append(item);
+    }
+    if (!voiceCommands.length) list.append(make('p', '', 'Aucune commande personnalisée.'));
+    content.append(list);
+  }
+
+  function matchVoiceCommand(transcript) {
+    const q = normalize(transcript);
+    return voiceCommands.find(command => q.includes(normalize(command.phrase))) || null;
+  }
+
+  const newsCategories = [
+    ['france', 'France'],
+    ['tech', 'Tech'],
+    ['sport', 'Sport'],
+    ['sciences', 'Sciences']
+  ];
+
+  async function fetchNews(category) {
+    const queries = {tech: 'technologie', sport: 'sport', sciences: 'sciences'};
+    const rssUrl = queries[category]
+      ? `https://news.google.com/rss/search?q=${encodeURIComponent(queries[category])}&hl=fr&gl=FR&ceid=FR:fr`
+      : 'https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr';
+    const data = await fetchJson(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+    if (data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('Actualités indisponibles');
+    return {
+      title: data.feed && data.feed.title ? data.feed.title : 'Actualités',
+      items: data.items.slice(0, 6).map(item => ({title: item.title, link: item.link, pubDate: item.pubDate}))
+    };
+  }
+
+  async function renderNews(content, context, category) {
+    content.replaceChildren();
+    const bar = make('div', 'news-categories');
+    for (const [id, label] of newsCategories) {
+      const button = makeButton(label, () => context.navigate('news', id));
+      if (id === category) button.setAttribute('aria-pressed', 'true');
+      bar.append(button);
+    }
+    content.append(bar);
+    const result = await fetchNews(category);
+    content.append(make('h3', '', result.title));
+    content.append(make('p', '', new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())));
+    for (const item of result.items) {
+      const article = make('div', 'news-item');
+      const link = make('a');
+      link.href = item.link;
+      link.textContent = item.title;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      article.append(link);
+      article.append(make('small', '', item.pubDate ? new Date(item.pubDate).toLocaleString('fr-FR') : ''));
+      content.append(article);
+    }
+  }
+
+  function renderGames(content) {
+    content.replaceChildren();
+    content.append(make('h3', '', 'Devine le nombre'));
+    let target = Math.floor(Math.random() * 100) + 1;
+    const form = make('div', 'feature-form');
+    const input = make('input');
+    input.type = 'number';
+    input.min = '1';
+    input.max = '100';
+    input.placeholder = 'Entre 1 et 100';
+    const feedback = make('p', '', 'Choisis un nombre entre 1 et 100.');
+    form.append(input);
+    form.append(makeButton('Deviner', () => {
+      const value = Number(input.value);
+      if (!Number.isFinite(value)) {
+        feedback.textContent = 'Écris un nombre.';
+        return;
+      }
+      if (value === target) {
+        feedback.textContent = `Bravo ! C’était ${target}.`;
+        target = Math.floor(Math.random() * 100) + 1;
+      } else if (value < target) {
+        feedback.textContent = 'C’est plus grand.';
+      } else {
+        feedback.textContent = 'C’est plus petit.';
+      }
+    }));
+    form.append(feedback);
+    content.append(form);
+    content.append(makeButton('Nouvelle partie', () => {
+      target = Math.floor(Math.random() * 100) + 1;
+      feedback.textContent = 'Nouveau nombre entre 1 et 100.';
+      input.value = '';
+    }));
+    content.append(make('h3', '', 'Memory'));
+    content.append(make('p', '', 'Retrouve les paires d’emojis.'));
+    const emojis = ['🍀', '🚀', '🌙', '🔥', '💧', '⭐'];
+    const cards = [...emojis, ...emojis].sort(() => Math.random() - 0.5);
+    const state = {cards, flipped: [], matched: new Set(), locked: false};
+    const grid = make('div', 'memory-grid');
+    const memoryFeedback = make('p', '', '');
+    const renderMemory = () => {
+      grid.replaceChildren();
+      state.cards.forEach((emoji, index) => {
+        const visible = state.matched.has(index) || state.flipped.includes(index);
+        const button = makeButton(visible ? emoji : '?', () => {
+          if (state.locked || state.matched.has(index) || state.flipped.includes(index)) return;
+          state.flipped.push(index);
+          renderMemory();
+          if (state.flipped.length === 2) {
+            const [first, second] = state.flipped;
+            if (state.cards[first] === state.cards[second]) {
+              state.matched.add(first);
+              state.matched.add(second);
+              state.flipped = [];
+              renderMemory();
+              if (state.matched.size === state.cards.length) memoryFeedback.textContent = 'Bravo, toutes les paires sont trouvées !';
+            } else {
+              state.locked = true;
+              memoryTimer = setTimeout(() => {
+                state.flipped = [];
+                state.locked = false;
+                memoryTimer = null;
+                renderMemory();
+              }, 800);
+            }
+          }
+        });
+        button.className = 'memory-card';
+        grid.append(button);
+      });
+    };
+    content.append(grid);
+    content.append(memoryFeedback);
+    renderMemory();
+  }
+
+  function renderCountdown(content) {
+    if (countdownTimer) {
+      clearInterval(countdownTimer);
+      countdownTimer = null;
+    }
+    content.replaceChildren();
+    let savedEvent = storageGet('jarvis_countdown', null);
+    const form = make('div', 'feature-form');
+    const nameInput = make('input');
+    nameInput.placeholder = 'Nom de l’événement';
+    nameInput.setAttribute('aria-label', 'Nom de l’événement');
+    const dateInput = make('input');
+    dateInput.type = 'datetime-local';
+    dateInput.setAttribute('aria-label', 'Date de l’événement');
+    form.append(nameInput);
+    form.append(dateInput);
+    const display = make('div', 'countdown');
+    const renderDisplay = () => {
+      if (!savedEvent || !savedEvent.target) {
+        display.textContent = 'Choisis un événement et une date.';
+        return;
+      }
+      const remaining = new Date(savedEvent.target).getTime() - Date.now();
+      if (remaining <= 0) {
+        display.textContent = `${savedEvent.name} : c’est le moment !`;
+        return;
+      }
+      const days = Math.floor(remaining / 86400000);
+      const hours = Math.floor(remaining / 3600000) % 24;
+      const minutes = Math.floor(remaining / 60000) % 60;
+      const seconds = Math.floor(remaining / 1000) % 60;
+      display.textContent = `${savedEvent.name} : ${days} j ${hours} h ${minutes} min ${seconds} s`;
+    };
+    const startTimer = () => {
+      if (countdownTimer) clearInterval(countdownTimer);
+      countdownTimer = setInterval(renderDisplay, 1000);
+      renderDisplay();
+    };
+    form.append(makeButton('Démarrer le compte à rebours', () => {
+      const name = nameInput.value.trim() || 'Événement';
+      const target = new Date(dateInput.value);
+      if (!dateInput.value || Number.isNaN(target.getTime())) {
+        display.textContent = 'Choisis une date valide.';
+        return;
+      }
+      savedEvent = {name, target: target.toISOString()};
+      storageSet('jarvis_countdown', savedEvent);
+      startTimer();
+    }));
+    form.append(makeButton('Effacer', () => {
+      savedEvent = null;
+      storageSet('jarvis_countdown', null);
+      if (countdownTimer) {
+        clearInterval(countdownTimer);
+        countdownTimer = null;
+      }
+      renderDisplay();
+    }));
+    content.append(form);
+    content.append(display);
+    if (savedEvent) startTimer();
+    else renderDisplay();
+  }
+
+  async function renderImageSearch(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Cherche des images libres de droits avec Openverse.'));
+    const form = make('div', 'feature-form');
+    const input = make('input');
+    input.placeholder = 'Ex. nature, chat, espace';
+    input.setAttribute('aria-label', 'Recherche d’images');
+    const results = make('div', 'image-grid');
+    form.append(input);
+    form.append(makeButton('Rechercher', async () => {
+      const query = input.value.trim();
+      if (!query) return;
+      results.replaceChildren();
+      results.append(make('p', '', 'Recherche en cours…'));
+      try {
+        const data = await fetchJson(`https://api.openverse.org/v1/images/?q=${encodeURIComponent(query)}&page_size=6`);
+        results.replaceChildren();
+        if (!Array.isArray(data.results) || !data.results.length) {
+          results.append(make('p', '', 'Aucune image trouvée.'));
+          return;
+        }
+        for (const item of data.results) {
+          const card = make('div', 'feature-card');
+          const link = make('a');
+          link.href = item.foreign_landing_url || item.url;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          const image = make('img');
+          image.src = item.thumbnail || item.url;
+          image.alt = item.title || query;
+          image.loading = 'lazy';
+          link.append(image);
+          card.append(link);
+          card.append(make('small', '', item.title || query));
+          if (item.creator) card.append(make('small', '', `Par ${item.creator}`));
+          results.append(card);
+        }
+      } catch (error) {
+        results.replaceChildren();
+        results.append(make('p', '', 'Recherche d’images indisponible. Réessaie.'));
+      }
+    }));
+    content.append(form);
+    content.append(results);
+  }
+
+  async function renderSummarize(content, groqKey) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Colle un texte long et Jarvis le résumera avec Groq.'));
+    const form = make('div', 'feature-form');
+    const textarea = make('textarea');
+    textarea.placeholder = 'Colle ton texte ici…';
+    textarea.setAttribute('aria-label', 'Texte à résumer');
+    const result = make('div', 'feature-card');
+    result.hidden = true;
+    form.append(textarea);
+    form.append(makeButton('Résumer le texte', async () => {
+      const text = textarea.value.trim();
+      if (!text) return;
+      result.hidden = false;
+      result.textContent = 'Groq résume…';
+      try {
+        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${groqKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'openai/gpt-oss-20b',
+            messages: [
+              {role: 'system', content: 'Tu résumes en français en 3 à 5 phrases, clairement.'},
+              {role: 'user', content: text}
+            ],
+            temperature: 0.3,
+            max_tokens: 300
+          })
+        });
+        if (!response.ok) throw new Error('Groq indisponible');
+        const data = await response.json();
+        const summary = data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content;
+        result.textContent = summary ? summary.trim() : 'Aucune réponse.';
+      } catch (error) {
+        result.textContent = 'Groq est indisponible. Réessaie.';
+      }
+    }));
+    content.append(form);
+    content.append(result);
+  }
+
+  async function open(type, context) {
+    stopTimers();
+    if (type === 'flashcards') return renderFlashcards(context.content);
+    if (type === 'themes') return renderThemes(context.content, context);
+    if (type === 'notes') return renderNotes(context.content);
+    if (type === 'voice') return renderVoiceCommands(context.content);
+    if (type === 'news') return renderNews(context.content, context, context.category || 'france');
+    if (type === 'games') return renderGames(context.content);
+    if (type === 'countdown') return renderCountdown(context.content);
+    if (type === 'images') return renderImageSearch(context.content);
+    if (type === 'summarize') return renderSummarize(context.content, context.groqKey);
+  }
+
+  globalThis.JarvisFeatures = {
+    coreThemes,
+    getCoreTheme: () => coreTheme,
+    matchVoiceCommand,
+    stopTimers,
+    open
+  };
+})();
