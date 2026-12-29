@@ -44,6 +44,7 @@
   let memoryTimer = null;
   let cameraStream = null;
   let cameraAnimation = null;
+  let lastCameraDraw = -Infinity;
   let cameraRunning = false;
   let cameraRequest = 0;
   let cameraOffset = {x: 0, y: 0};
@@ -575,17 +576,23 @@
 
   function drawCameraObject(time) {
     if (!cameraRunning || !cameraCanvas) return;
+    const currentTime = time || 0;
+    if (currentTime - lastCameraDraw < 40) {
+      cameraAnimation = requestAnimationFrame(drawCameraObject);
+      return;
+    }
+    lastCameraDraw = currentTime;
     const context = cameraCanvas.getContext('2d');
     const width = cameraCanvas.width;
     const height = cameraCanvas.height;
     context.clearRect(0, 0, width, height);
-    const seconds = (time || 0) / 1000;
+    const seconds = currentTime / 1000;
     const segments = cameraShapes[cameraShape] || cameraShapes.cube;
     context.lineCap = 'round';
     context.strokeStyle = 'rgba(111,211,255,0.85)';
     context.lineWidth = 2;
     context.shadowColor = 'rgba(111,211,255,0.8)';
-    context.shadowBlur = 12;
+    context.shadowBlur = 8;
     context.beginPath();
     for (const [start, end] of segments) {
       const first = projectCameraPoint(start, seconds, width, height);
@@ -609,6 +616,7 @@
       for (const track of cameraStream.getTracks()) track.stop();
     }
     cameraStream = null;
+    lastCameraDraw = -Infinity;
     if (cameraVideo) cameraVideo.srcObject = null;
     cameraOffset = {x: 0, y: 0};
     cameraScale = 1;
@@ -659,6 +667,7 @@
       return;
     }
     cameraRunning = true;
+    lastCameraDraw = -Infinity;
     status.textContent = 'Caméra active. La vidéo reste sur ton appareil.';
     drawCameraObject(0);
   }
