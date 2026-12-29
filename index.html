@@ -94,7 +94,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 28</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 29</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -114,6 +114,7 @@ textarea{min-height:120px;resize:vertical}
 <button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
 <button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
 <button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
+<button id="quickMessages" type="button"><span aria-hidden="true">💬</span> « Messages »</button>
 <button id="quickThemes" type="button"><span aria-hidden="true">🎨</span> « Thèmes du noyau »</button>
 <button id="quickVoice" type="button"><span aria-hidden="true">🔔</span> « Commandes vocales »</button>
 <button id="quickNews" type="button"><span aria-hidden="true">📰</span> « Actualités par catégorie »</button>
@@ -189,7 +190,7 @@ textarea{min-height:120px;resize:vertical}
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
-  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
+  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
   const sommaire = byId('sommaire');
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
@@ -549,7 +550,7 @@ textarea{min-height:120px;resize:vertical}
     const now = new Date();
 
     if (/\b(aide|que sais tu faire|commandes)\b/.test(q)) {
-      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et répondre à des questions avec Groq. Dis-moi ce que tu veux faire.'};
+      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, ouvrir Messages et préparer des SMS, WhatsApp ou e-mails, et répondre à des questions avec Groq. Dis-moi ce que tu veux faire.'};
     }
     if (/\b(bonjour|salut|coucou|hey)\b/.test(q) && q.length < 40) {
       return {text: 'Bonjour ! Je suis Jarvis. Que veux-tu faire ?'};
@@ -619,11 +620,11 @@ textarea{min-height:120px;resize:vertical}
     homeView.hidden = true;
     pageView.hidden = false;
     pageContent.replaceChildren();
-    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
     pageTitle.textContent = titles[type] || 'Jarvis';
     pageContent.textContent = 'Chargement…';
     try {
-      if (['themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
+      if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
         await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
       } else if (type === 'map') {
         const result = await mapAnswer();
@@ -716,6 +717,7 @@ textarea{min-height:120px;resize:vertical}
   byId('quickWeather').addEventListener('click', () => openPage('weather'));
   byId('quickToday').addEventListener('click', () => openPage('today'));
   byId('quickMap').addEventListener('click', () => openPage('map'));
+  byId('quickMessages').addEventListener('click', () => openPage('messages'));
   byId('quickThemes').addEventListener('click', () => openPage('themes'));
   byId('quickVoice').addEventListener('click', () => openPage('voice'));
   byId('quickNews').addEventListener('click', () => openPage('news'));
