@@ -15,6 +15,8 @@ body{background:var(--bg);color:var(--fg);font:16px system-ui,-apple-system,Blin
 header{display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 auto}
 h1{font-size:clamp(1.35rem,5vw,1.8rem);margin:0}
 #versionCounter{margin:4px 0 0;color:var(--dim);font-size:.8rem;letter-spacing:.08em}
+.subtitle{margin:4px 0 0;color:var(--dim);font-size:.8rem;letter-spacing:.08em}
+#shutdownButton{position:fixed;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:40;background:#dc2626;color:#fff;border:1px solid #ef4444;border-radius:999px;padding:10px 20px;font-weight:700}
 canvas{width:min(68vw,260px);aspect-ratio:1;flex:0 1 auto;min-height:0}
 #log{flex:1 1 auto;min-height:96px;overflow:auto;width:100%;max-width:520px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
 .message{max-width:88%;border-radius:18px;padding:10px 14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -48,10 +50,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 </style>
 </head>
 <body>
+<button id="shutdownButton" type="button">shutdown</button>
 <header>
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
-<h1>Bonjour, je suis Jarvis.</h1>
-<p id="versionCounter" aria-label="Version de Jarvis">version 8</p>
+<h1>Jarvis Neural Core</h1>
+<p class="subtitle">Screen 01 · Awakening</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 9</p>
 </header>
 <button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
 <div id="menuBackdrop" hidden></div>
@@ -102,6 +106,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   let finalTranscript = '';
   let recognition = null;
   let groqApiKey = '';
+  let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
   const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickDate'].map(byId);
@@ -109,6 +114,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
   const menuClose = byId('menuClose');
+  const shutdownButton = byId('shutdownButton');
 
   const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const clean = value => value.replace(/\s+/g, ' ').trim();
@@ -123,15 +129,38 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   }
 
   function setJarvisEnabled(enabled) {
+    enabled = enabled && !systemsPaused;
     input.disabled = !enabled;
     mic.disabled = !enabled || mic.hidden;
     byId('send').disabled = !enabled;
     menuToggle.disabled = !enabled;
+    shutdownButton.disabled = !enabled;
     quickButtons.forEach(button => { button.disabled = !enabled; });
     if (!enabled) setSommaireOpen(false);
   }
 
+  function startShutdown() {
+    if (systemsPaused) return;
+    systemsPaused = true;
+    setJarvisEnabled(false);
+    let remaining = 10;
+    status.textContent = `Systèmes en pause : ${remaining} s`;
+    const timer = setInterval(() => {
+      remaining -= 1;
+      if (remaining > 0) {
+        status.textContent = `Systèmes en pause : ${remaining} s`;
+        return;
+      }
+      clearInterval(timer);
+      systemsPaused = false;
+      setJarvisEnabled(Boolean(groqApiKey));
+      status.textContent = groqApiKey ? 'Systèmes réactivés.' : 'La clé Groq est obligatoire pour utiliser Jarvis.';
+      if (!reducedMotion) requestAnimationFrame(draw);
+    }, 1000);
+  }
+
   function draw(time) {
+    if (systemsPaused) return;
     const seconds = reducedMotion ? 0 : time / 1000;
     const goal = {idle: 0.05, listen: 0.5, think: 0.25, speak: 0.8}[mode] || 0.05;
     energy += (goal - energy) * 0.08;
@@ -445,6 +474,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   menuToggle.addEventListener('click', () => setSommaireOpen(true));
   menuClose.addEventListener('click', () => setSommaireOpen(false));
   menuBackdrop.addEventListener('click', () => setSommaireOpen(false));
+  shutdownButton.addEventListener('click', startShutdown);
 
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
