@@ -75,7 +75,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <label for="groqKey">Clé API Groq</label>
 <input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off" required aria-required="true">
 <button id="saveGroqKey" type="button">Activer</button>
-<p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. La clé reste en mémoire et n’est pas enregistrée.</p>
+<p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. Elle sera enregistrée dans ce navigateur.</p>
 </details>
 <button id="mic" type="button" hidden>Parler</button>
 <form id="question">
@@ -243,6 +243,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     });
     if (!response.ok) {
       if (response.status === 401) {
+        try { localStorage.removeItem('jarvis_groq_key'); } catch (error) { groqStatus.textContent = 'Clé Groq invalide. Saisis une clé valide.'; }
         groqApiKey = '';
         setJarvisEnabled(false);
         groqStatus.textContent = 'Clé Groq invalide. Saisis une clé valide.';
@@ -479,8 +480,15 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
     groqKeyInput.value = '';
+    let stored = true;
+    try {
+      if (groqApiKey) localStorage.setItem('jarvis_groq_key', groqApiKey);
+      else localStorage.removeItem('jarvis_groq_key');
+    } catch (error) {
+      stored = false;
+    }
     setJarvisEnabled(Boolean(groqApiKey));
-    groqStatus.textContent = groqApiKey ? 'Clé Groq active pour cette page.' : 'La clé Groq est obligatoire pour utiliser Jarvis.';
+    groqStatus.textContent = groqApiKey ? (stored ? 'Clé Groq active et enregistrée dans ce navigateur.' : 'Clé Groq active pour cette page, mais non enregistrée.') : 'La clé Groq est obligatoire pour utiliser Jarvis.';
   });
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -540,7 +548,15 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     }
   });
 
-  setJarvisEnabled(false);
+  let savedGroqKey = '';
+  try { savedGroqKey = localStorage.getItem('jarvis_groq_key') || ''; } catch (error) { savedGroqKey = ''; }
+  if (savedGroqKey) {
+    groqApiKey = savedGroqKey;
+    groqStatus.textContent = 'Clé Groq active et enregistrée dans ce navigateur.';
+    setJarvisEnabled(true);
+  } else {
+    setJarvisEnabled(false);
+  }
   requestAnimationFrame(draw);
 })();
 </script>
