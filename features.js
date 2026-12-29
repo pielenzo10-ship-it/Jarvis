@@ -52,6 +52,13 @@
   if (!Array.isArray(voiceCommands)) voiceCommands = [];
   let countdownTimer = null;
   let memoryTimer = null;
+  let cameraStream = null;
+  let cameraAnimation = null;
+  let cameraRunning = false;
+  let cameraRequest = 0;
+  let cameraVideo = null;
+  let cameraCanvas = null;
+  let cameraShape = 'cube';
 
   function stopTimers() {
     if (countdownTimer) {
@@ -62,6 +69,7 @@
       clearTimeout(memoryTimer);
       memoryTimer = null;
     }
+    stopCamera();
   }
 
   function renderFlashcards(content) {
@@ -506,8 +514,193 @@
     content.append(result);
   }
 
+  const cameraShapes = {
+    cube: (() => {
+      const vertices = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]
+      ];
+      const edges = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+      return edges.map(([first, second]) => [vertices[first], vertices[second]]);
+    })(),
+    pyramid: (() => {
+      const vertices = [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [0, 1.4, 0]];
+      const edges = [[0, 1], [1, 2], [2, 3], [3, 0], [0, 4], [1, 4], [2, 4], [3, 4]];
+      return edges.map(([first, second]) => [vertices[first], vertices[second]]);
+    })(),
+    sphere: (() => {
+      const segments = [];
+      const addCircle = pointAt => {
+        let previous = pointAt(0);
+        for (let index = 1; index <= 32; index += 1) {
+          const current = pointAt(index / 32 * Math.PI * 2);
+          segments.push([previous, current]);
+          previous = current;
+        }
+      };
+      for (const y of [-0.5, 0, 0.5]) {
+        const radius = Math.sqrt(1 - y * y);
+        addCircle(angle => [Math.cos(angle) * radius, y, Math.sin(angle) * radius]);
+      }
+      for (let longitude = 0; longitude < Math.PI * 2; longitude += Math.PI / 3) {
+        addCircle(angle => {
+          const phi = -Math.PI / 2 + angle;
+          return [Math.cos(phi) * Math.cos(longitude), Math.sin(phi), Math.cos(phi) * Math.sin(longitude)];
+        });
+      }
+      return segments;
+    })()
+  };
+
+  function projectCameraPoint(point, seconds, width, height) {
+    const rotationY = seconds * 0.7;
+    const rotationX = 0.35;
+    const cosY = Math.cos(rotationY);
+    const sinY = Math.sin(rotationY);
+    const cosX = Math.cos(rotationX);
+    const sinX = Math.sin(rotationX);
+    const x = point[0] * cosY - point[2] * sinY;
+    const z = point[0] * sinY + point[2] * cosY;
+    const y = point[1] * cosX - z * sinX;
+    const depth = point[1] * sinX + z * cosX;
+    const perspective = 1 / (1 - depth * 0.22);
+    const scale = Math.min(width, height) * 0.22;
+    return {x: width / 2 + x * scale * perspective, y: height / 2 + y * scale * perspective};
+  }
+
+  function drawCameraObject(time) {
+    if (!cameraRunning || !cameraCanvas) return;
+    const context = cameraCanvas.getContext('2d');
+    const width = cameraCanvas.width;
+    const height = cameraCanvas.height;
+    context.clearRect(0, 0, width, height);
+    const seconds = (time || 0) / 1000;
+    const segments = cameraShapes[cameraShape] || cameraShapes.cube;
+    context.lineCap = 'round';
+    context.strokeStyle = 'rgba(111,211,255,0.85)';
+    context.lineWidth = 2;
+    context.shadowColor = 'rgba(111,211,255,0.8)';
+    context.shadowBlur = 12;
+    context.beginPath();
+    for (const [start, end] of segments) {
+      const first = projectCameraPoint(start, seconds, width, height);
+      const second = projectCameraPoint(end, seconds, width, height);
+      context.moveTo(first.x, first.y);
+      context.lineTo(second.x, second.y);
+    }
+    context.stroke();
+    context.shadowBlur = 0;
+    cameraAnimation = requestAnimationFrame(drawCameraObject);
+  }
+
+  function stopCamera() {
+    cameraRequest += 1;
+    cameraRunning = false;
+    if (cameraAnimation) {
+      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(cameraAnimation);
+      cameraAnimation = null;
+    }
+    if (cameraStream && cameraStream.getTracks) {
+      for (const track of cameraStream.getTracks()) track.stop();
+    }
+    cameraStream = null;
+    if (cameraVideo) cameraVideo.srcObject = null;
+  }
+
+  async function startCamera(status, request, video) {
+    if (cameraStream) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      status.textContent = 'Caméra non disponible sur ce navigateur.';
+      return;
+    }
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false});
+    } catch (error) {
+      if (request !== cameraRequest) return;
+      if (error.name === 'OverconstrainedError') {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({video: true, audio: false});
+        } catch (fallbackError) {
+          status.textContent = 'Caméra indisponible.';
+          return;
+        }
+      } else if (error.name === 'NotAllowedError') {
+        status.textContent = 'Autorise la caméra dans ton navigateur.';
+        return;
+      } else if (error.name === 'NotFoundError') {
+        status.textContent = 'Caméra introuvable.';
+        return;
+      } else {
+        status.textContent = 'Caméra indisponible.';
+        return;
+      }
+    }
+    if (request !== cameraRequest) {
+      if (stream.getTracks) for (const track of stream.getTracks()) track.stop();
+      return;
+    }
+    cameraStream = stream;
+    cameraVideo = video;
+    video.srcObject = stream;
+    try { await video.play(); } catch (error) {}
+    if (request !== cameraRequest) {
+      stopCamera();
+      return;
+    }
+    cameraRunning = true;
+    status.textContent = 'Caméra active. La vidéo reste sur ton appareil.';
+    drawCameraObject(0);
+  }
+
+  function renderCamera(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Active la caméra pour visualiser des objets 3D en direct par-dessus. La vidéo n’est ni enregistrée ni envoyée.'));
+    const stage = make('div', 'camera-stage');
+    const video = make('video');
+    video.autoplay = true;
+    video.playsInline = true;
+    video.muted = true;
+    video.setAttribute('aria-label', 'Vidéo de la caméra');
+    const canvas = make('canvas');
+    canvas.width = 640;
+    canvas.height = 480;
+    canvas.setAttribute('aria-hidden', 'true');
+    stage.append(video);
+    stage.append(canvas);
+    content.append(stage);
+    cameraVideo = video;
+    cameraCanvas = canvas;
+    const status = make('p', '', 'Caméra hors.');
+    const controls = make('div', 'feature-actions');
+    controls.append(makeButton('Activer la caméra', () => {
+      const request = ++cameraRequest;
+      return startCamera(status, request, video);
+    }));
+    controls.append(makeButton('Arrêter', () => {
+      stopCamera();
+      status.textContent = 'Caméra arrêtée.';
+    }));
+    content.append(controls);
+    const select = make('select');
+    select.setAttribute('aria-label', 'Objet 3D');
+    for (const [value, label] of [['cube', 'Cube'], ['pyramid', 'Pyramide'], ['sphere', 'Sphère']]) {
+      const option = make('option', '', label);
+      option.value = value;
+      select.append(option);
+    }
+    select.value = cameraShape;
+    select.addEventListener('change', () => {
+      cameraShape = select.value;
+      if (cameraRunning) drawCameraObject(0);
+    });
+    content.append(select);
+    content.append(status);
+  }
+
   async function open(type, context) {
     stopTimers();
+    if (type === 'camera') return renderCamera(context.content);
     if (type === 'flashcards') return renderFlashcards(context.content);
     if (type === 'themes') return renderThemes(context.content, context);
     if (type === 'notes') return renderNotes(context.content);
