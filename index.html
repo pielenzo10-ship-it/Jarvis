@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040a14">
-<meta name="description" content="Jarvis, assistant vocal et texte en français : météo, itinéraires, recherches et questions, avec clé Groq optionnelle.">
+<meta name="description" content="Jarvis, assistant vocal et texte en français : météo, itinéraires, recherches et questions, avec clé Groq obligatoire.">
 <link rel="preconnect" href="https://api.groq.com">
 <title>Jarvis — assistant mobile</title>
 <style>
@@ -34,6 +34,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
+#sommaire{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:520px;justify-content:center}
+#sommaire button{flex:1 1 45%;min-width:140px;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.9rem}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -44,14 +46,20 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Bonjour, je suis Jarvis.</h1>
 </header>
+<nav id="sommaire" aria-label="Sommaire">
+<button id="quickWeather" type="button">« Météo »</button>
+<button id="quickToday" type="button">« Informations d’aujourd’hui »</button>
+<button id="quickMap" type="button">« Carte interactive »</button>
+<button id="quickDate" type="button">« Date »</button>
+</nav>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
-<div id="st" role="status">Version gratuite, sans clé obligatoire.</div>
-<details id="apiSettings">
-<summary>Clé API Groq (optionnel)</summary>
+<div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
+<details id="apiSettings" open>
+<summary>Clé API Groq (obligatoire)</summary>
 <label for="groqKey">Clé API Groq</label>
-<input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off">
+<input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off" required aria-required="true">
 <button id="saveGroqKey" type="button">Activer</button>
-<p id="groqStatus">Sans clé, Jarvis utilise Wikipedia. La clé reste en mémoire et n’est pas enregistrée.</p>
+<p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. La clé reste en mémoire et n’est pas enregistrée.</p>
 </details>
 <button id="mic" type="button" hidden>Parler</button>
 <form id="question">
@@ -59,7 +67,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <button id="send" type="submit">Envoyer</button>
 </form>
 <a id="action" class="action" href="#" target="_blank" rel="noopener" hidden></a>
-<p class="hint">Météo : Open-Meteo · Questions : Groq ou Wikipedia · Itinéraires : Google Maps.</p>
+<p class="hint">Clé Groq obligatoire · Météo : Open-Meteo · Itinéraires : Google Maps.</p>
 <script>
 (() => {
   const byId = id => document.getElementById(id);
@@ -84,10 +92,18 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   let groqApiKey = '';
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
+  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickDate'].map(byId);
 
   const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const clean = value => value.replace(/\s+/g, ' ').trim();
   const queryAfter = (value, expression) => clean(value.replace(expression, ' ')) || value;
+
+  function setJarvisEnabled(enabled) {
+    input.disabled = !enabled;
+    mic.disabled = !enabled || mic.hidden;
+    byId('send').disabled = !enabled;
+    quickButtons.forEach(button => { button.disabled = !enabled; });
+  }
 
   function draw(time) {
     const seconds = reducedMotion ? 0 : time / 1000;
@@ -164,7 +180,13 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       })
     });
     if (!response.ok) {
-      groqStatus.textContent = response.status === 401 ? 'Clé Groq invalide. Wikipedia est utilisé.' : 'Groq indisponible. Wikipedia est utilisé.';
+      if (response.status === 401) {
+        groqApiKey = '';
+        setJarvisEnabled(false);
+        groqStatus.textContent = 'Clé Groq invalide. Saisis une clé valide.';
+      } else {
+        groqStatus.textContent = 'Groq indisponible. Réessaie.';
+      }
       return null;
     }
     const data = await response.json();
@@ -193,6 +215,18 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
         {enableHighAccuracy: false, timeout: 8000, maximumAge: 300000}
       );
     });
+  }
+
+  async function mapAnswer() {
+    const position = await currentPosition();
+    if (position) {
+      const {latitude, longitude} = position.coords;
+      return {
+        text: 'Je prépare la carte interactive autour de ta position.',
+        action: {label: 'Ouvrir la carte interactive', url: `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
+      };
+    }
+    return {text: 'Je prépare la carte interactive.', action: {label: 'Ouvrir Google Maps', url: 'https://www.google.com/maps'}};
   }
 
   function weatherCity(question) {
@@ -263,40 +297,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     };
   }
 
-  function shortExcerpt(text) {
-    const value = clean(text);
-    const sentences = value.match(/[^.!?]+[.!?]+/g) || [value];
-    return sentences.slice(0, 2).join(' ').trim();
-  }
-
-  async function wikipediaAnswer(question) {
-    const params = new URLSearchParams({
-      action: 'query',
-      generator: 'search',
-      gsrsearch: question,
-      gsrlimit: '1',
-      prop: 'extracts',
-      exintro: '1',
-      explaintext: '1',
-      format: 'json',
-      origin: '*'
-    });
-    const data = await fetchJson(`https://fr.wikipedia.org/w/api.php?${params}`);
-    const pages = data.query && data.query.pages;
-    const page = pages ? Object.values(pages)[0] : null;
-    if (!page || !page.extract || !page.title) return null;
-    return {
-      text: `D’après Wikipedia : ${shortExcerpt(page.extract)}`,
-      action: {label: 'Lire la page Wikipedia', url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`}
-    };
-  }
-
   async function getAnswer(question) {
     const q = normalize(question);
     const now = new Date();
 
     if (/\b(aide|que sais tu faire|commandes)\b/.test(q)) {
-      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et répondre à des questions avec Groq ou Wikipedia. Dis-moi ce que tu veux faire.'};
+      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et répondre à des questions avec Groq. Dis-moi ce que tu veux faire.'};
     }
     if (/\b(bonjour|salut|coucou|hey)\b/.test(q) && q.length < 40) {
       return {text: 'Bonjour ! Je suis Jarvis. Que veux-tu faire ?'};
@@ -309,6 +315,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     }
     if (q.includes('meteo') || q.includes('temperature')) {
       return weatherAnswer(question);
+    }
+    if (q.includes('actualites') || q.includes('informations du jour') || q.includes('informations d’aujourd') || q.includes("informations d'aujourd")) {
+      return {text: 'Je prépare les actualités du jour.', action: {label: 'Ouvrir les actualités', url: 'https://news.google.com/search?q=actualit%C3%A9s%20du%20jour&hl=fr&gl=FR&ceid=FR:fr'}};
+    }
+    if (q.includes('carte interactive')) {
+      return mapAnswer();
     }
     if (q.includes('itineraire') || q.includes('trajet') || q.includes('comment aller') || q.includes('navigation')) {
       return routeAnswer(question, q);
@@ -350,14 +362,15 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       const answer = await groqAnswer(question);
       if (answer) return answer;
     }
-    const answer = await wikipediaAnswer(question);
-    if (answer) return answer;
-    return {text: `Je n’ai pas trouvé de réponse claire pour « ${question} ». Je peux chercher sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(question)}`}};
+    return {text: groqApiKey ? 'Groq est indisponible. Réessaie.' : 'La clé Groq est obligatoire pour utiliser Jarvis.'};
   }
 
   async function ask(question) {
     const text = clean(question);
-    if (!text || busy) return;
+    if (!text || busy || !groqApiKey) {
+      if (!groqApiKey) groqStatus.textContent = 'La clé Groq est obligatoire pour utiliser Jarvis.';
+      return;
+    }
     busy = true;
     mode = 'think';
     hideAction();
@@ -380,10 +393,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       mode = 'idle';
     } finally {
       busy = false;
-      input.disabled = false;
-      mic.disabled = false;
-      byId('send').disabled = false;
-      input.focus({preventScroll: true});
+      setJarvisEnabled(Boolean(groqApiKey));
+      if (groqApiKey) input.focus({preventScroll: true});
     }
   }
 
@@ -393,10 +404,16 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.value = '';
   });
 
+  byId('quickWeather').addEventListener('click', () => ask('météo'));
+  byId('quickToday').addEventListener('click', () => ask('informations du jour'));
+  byId('quickMap').addEventListener('click', () => ask('carte interactive'));
+  byId('quickDate').addEventListener('click', () => ask('quelle date'));
+
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
     groqKeyInput.value = '';
-    groqStatus.textContent = groqApiKey ? 'Clé Groq active pour cette page.' : 'Clé effacée. Wikipedia reste utilisé.';
+    setJarvisEnabled(Boolean(groqApiKey));
+    groqStatus.textContent = groqApiKey ? 'Clé Groq active pour cette page.' : 'La clé Groq est obligatoire pour utiliser Jarvis.';
   });
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -456,6 +473,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     }
   });
 
+  setJarvisEnabled(false);
   requestAnimationFrame(draw);
 })();
 </script>
