@@ -50,6 +50,9 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #pageTitle{margin:0;font-size:1.2rem}
 #pageContent{width:100%}
 .app-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px}
+.news-item{display:block;margin:12px 0}
+.news-item a{color:var(--acc);text-decoration:none}
+.news-item small{display:block;color:var(--dim);margin-top:4px}
 #pageContent iframe{width:100%;height:50vh;border:0;border-radius:12px}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
@@ -63,7 +66,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 13</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 14</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -315,6 +318,16 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     };
   }
 
+  async function newsAnswer() {
+    const rssUrl = 'https://news.google.com/rss?hl=fr&gl=FR&ceid=FR:fr';
+    const data = await fetchJson(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(rssUrl)}`);
+    if (data.status !== 'ok' || !Array.isArray(data.items)) throw new Error('Actualités indisponibles');
+    return {
+      title: data.feed && data.feed.title ? data.feed.title : 'Actualités du jour',
+      items: data.items.slice(0, 6).map(item => ({title: item.title, link: item.link, pubDate: item.pubDate}))
+    };
+  }
+
   function weatherCity(question) {
     const match = question.match(/(?:m[ée]t[ée]o|temp[ée]rature)(?:\s+(?:à|a|de|pour|en))?\s+(.+)$/i);
     if (!match) return '';
@@ -474,14 +487,28 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
         const result = await weatherAnswer('météo');
         pageContent.textContent = result.text;
       } else if (type === 'today') {
-        pageContent.textContent = `Aujourd’hui : ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())}.`;
-        const link = document.createElement('a');
-        link.href = 'https://news.google.com/search?q=actualit%C3%A9s%20du%20jour&hl=fr&gl=FR&ceid=FR:fr';
-        link.textContent = 'Ouvrir les actualités du jour';
-        link.target = '_blank';
-        link.rel = 'noopener';
-        link.className = 'action';
-        pageContent.append(link);
+        const result = await newsAnswer();
+        pageContent.replaceChildren();
+        const heading = document.createElement('h3');
+        heading.textContent = result.title;
+        pageContent.append(heading);
+        const date = document.createElement('p');
+        date.textContent = new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date());
+        pageContent.append(date);
+        for (const item of result.items) {
+          const article = document.createElement('div');
+          article.className = 'news-item';
+          const link = document.createElement('a');
+          link.href = item.link;
+          link.textContent = item.title;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          article.append(link);
+          const meta = document.createElement('small');
+          meta.textContent = item.pubDate ? new Date(item.pubDate).toLocaleString('fr-FR') : '';
+          article.append(meta);
+          pageContent.append(article);
+        }
       } else if (type === 'date') {
         pageContent.textContent = `Nous sommes le ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())}.`;
       }
