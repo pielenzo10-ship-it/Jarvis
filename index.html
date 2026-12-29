@@ -47,7 +47,7 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 #groqStatus{margin:8px 0 0;font-size:.8rem}
 #menuToggle{position:fixed;left:8px;top:max(12px,env(safe-area-inset-top));z-index:30;width:44px;height:44px;padding:0;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:1.2rem}
 #menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
-#sommaire{position:fixed;left:0;top:0;bottom:0;width:min(85vw,300px);background:rgba(11,26,43,.96);border-right:1px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg);box-shadow:12px 0 32px rgba(111,211,255,.12);backdrop-filter:blur(16px)}
+#sommaire{position:fixed;left:0;top:0;bottom:0;width:min(85vw,300px);background:var(--panel);border-right:1px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg)}
 .sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:var(--acc);color:var(--bg);padding:12px 4px 12px 12px;border-radius:12px}
 #menuClose{width:52px;height:52px;padding:0;font-size:1.8rem;margin-left:auto;background:var(--bg);color:var(--acc);border-color:var(--acc)}
 .sommaire-links{display:flex;flex-direction:column;gap:8px}
@@ -104,7 +104,7 @@ body.pin-locked > :not(#pinView){display:none!important}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 23</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 24</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
