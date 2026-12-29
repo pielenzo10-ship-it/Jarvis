@@ -44,30 +44,25 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #menuClose{width:40px;height:40px;padding:0;font-size:1.4rem;background:var(--bg);color:var(--acc);border-color:var(--acc)}
 .sommaire-links{display:flex;flex-direction:column;gap:8px}
 #sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:.9rem}
+#pageView{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px}
+#backButton{align-self:flex-start;background:var(--panel);color:var(--acc);border-color:var(--acc)}
+#pageTitle{margin:0;font-size:1.4rem}
+#pageContent{width:100%}
+#pageContent iframe{width:100%;height:60vh;border:0;border-radius:12px}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header>
 <button id="shutdownButton" type="button">shutdown</button>
+<div id="homeView">
+<header>
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 11</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 12</p>
 </header>
-<button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
-<div id="menuBackdrop" hidden></div>
-<aside id="sommaire" aria-label="Sommaire" aria-hidden="true" hidden>
-<div class="sommaire-header"><strong>Jarvis</strong><button id="menuClose" type="button" aria-label="Fermer le sommaire">×</button></div>
-<div class="sommaire-links">
-<button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
-<button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
-<button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
-<button id="quickDate" type="button"><span aria-hidden="true">📅</span> « Date »</button>
-</div>
-</aside>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
 <details id="apiSettings" open>
@@ -84,6 +79,23 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 </form>
 <a id="action" class="action" href="#" target="_blank" rel="noopener" hidden></a>
 <p class="hint">Clé Groq obligatoire · Météo : Open-Meteo · Itinéraires : Google Maps.</p>
+</div>
+<button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
+<div id="menuBackdrop" hidden></div>
+<aside id="sommaire" aria-label="Sommaire" aria-hidden="true" hidden>
+<div class="sommaire-header"><strong>Jarvis</strong><button id="menuClose" type="button" aria-label="Fermer le sommaire">×</button></div>
+<div class="sommaire-links">
+<button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
+<button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
+<button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
+<button id="quickDate" type="button"><span aria-hidden="true">📅</span> « Date »</button>
+</div>
+</aside>
+<section id="pageView" hidden>
+<button id="backButton" type="button">← Retour</button>
+<h2 id="pageTitle"></h2>
+<div id="pageContent"></div>
+</section>
 <script>
 (() => {
   const byId = id => document.getElementById(id);
@@ -115,6 +127,11 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   const menuBackdrop = byId('menuBackdrop');
   const menuClose = byId('menuClose');
   const shutdownButton = byId('shutdownButton');
+  const homeView = byId('homeView');
+  const pageView = byId('pageView');
+  const pageTitle = byId('pageTitle');
+  const pageContent = byId('pageContent');
+  const backButton = byId('backButton');
 
   const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const clean = value => value.replace(/\s+/g, ' ').trim();
@@ -430,6 +447,45 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     return {text: groqApiKey ? 'Groq est indisponible. Réessaie.' : 'La clé Groq est obligatoire pour utiliser Jarvis.'};
   }
 
+  async function openPage(type) {
+    if (!groqApiKey) return;
+    setSommaireOpen(false);
+    homeView.hidden = true;
+    pageView.hidden = false;
+    pageContent.replaceChildren();
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', date: 'Date'};
+    pageTitle.textContent = titles[type] || 'Jarvis';
+    pageContent.textContent = 'Chargement…';
+    try {
+      if (type === 'map') {
+        const result = await mapAnswer();
+        pageContent.replaceChildren();
+        pageContent.textContent = result.text;
+        const frame = document.createElement('iframe');
+        frame.src = result.mapUrl;
+        frame.title = 'Carte interactive';
+        frame.loading = 'lazy';
+        pageContent.append(frame);
+      } else if (type === 'weather') {
+        const result = await weatherAnswer('météo');
+        pageContent.textContent = result.text;
+      } else if (type === 'today') {
+        pageContent.textContent = `Aujourd’hui : ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())}.`;
+        const link = document.createElement('a');
+        link.href = 'https://news.google.com/search?q=actualit%C3%A9s%20du%20jour&hl=fr&gl=FR&ceid=FR:fr';
+        link.textContent = 'Ouvrir les actualités du jour';
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.className = 'action';
+        pageContent.append(link);
+      } else if (type === 'date') {
+        pageContent.textContent = `Nous sommes le ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())}.`;
+      }
+    } catch (error) {
+      pageContent.textContent = 'Une erreur est survenue. Réessaie.';
+    }
+  }
+
   async function ask(question, showQuestion = true) {
     const text = clean(question);
     if (!text || busy || !groqApiKey) {
@@ -477,10 +533,15 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.value = '';
   });
 
-  byId('quickWeather').addEventListener('click', () => { setSommaireOpen(false); ask('météo', false); });
-  byId('quickToday').addEventListener('click', () => { setSommaireOpen(false); ask('informations du jour', false); });
-  byId('quickMap').addEventListener('click', () => { setSommaireOpen(false); ask('carte interactive', false); });
-  byId('quickDate').addEventListener('click', () => { setSommaireOpen(false); ask('quelle date', false); });
+  byId('quickWeather').addEventListener('click', () => openPage('weather'));
+  byId('quickToday').addEventListener('click', () => openPage('today'));
+  byId('quickMap').addEventListener('click', () => openPage('map'));
+  byId('quickDate').addEventListener('click', () => openPage('date'));
+  backButton.addEventListener('click', () => {
+    homeView.hidden = false;
+    pageView.hidden = true;
+    pageContent.replaceChildren();
+  });
 
   menuToggle.addEventListener('click', () => setSommaireOpen(true));
   menuClose.addEventListener('click', () => setSommaireOpen(false));
