@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#050914" />
+    <title>Jarvis</title>
+    <style>
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #050914;
+        color: #f1f5f9;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+      main {
+        width: min(100%, 48rem);
+        min-height: 100vh;
+        margin: 0 auto;
+        padding: 2rem 1rem;
+        display: flex;
+        flex-direction: column;
+      }
+      header { text-align: center; }
+      canvas { width: 224px; height: 224px; }
+      h1 { margin: 0.5rem 0 0; font-size: 1.875rem; font-weight: 600; }
+      .subtitle { margin: 0.5rem 0 0; color: #94a3b8; font-size: 0.875rem; }
+      .notice {
+        margin: 2rem auto 0;
+        max-width: 36rem;
+        padding: 1rem;
+        border: 1px solid #334155;
+        border-radius: 1rem;
+        background: #0f172a;
+        color: #cbd5e1;
+        font-size: 0.875rem;
+        text-align: center;
+      }
+      form {
+        margin-top: auto;
+        padding-top: 2rem;
+        display: flex;
+        gap: 0.5rem;
+        align-items: center;
+        border: 1px solid #334155;
+        border-radius: 9999px;
+        background: #0f172a;
+        padding: 0.5rem 0.5rem 0.5rem 1.25rem;
+      }
+      input {
+        min-width: 0;
+        flex: 1;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: #f1f5f9;
+        font-size: 0.875rem;
+      }
+      input::placeholder { color: #64748b; }
+      button {
+        border: 0;
+        border-radius: 9999px;
+        background: #f1f5f9;
+        color: #020617;
+        padding: 0.5rem 1.25rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        opacity: 0.4;
+      }
+      a { color: #7dd3fc; }
+      @media (prefers-reduced-motion: reduce) {
+        canvas { animation: none; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <canvas id="sphere" width="224" height="224" aria-hidden="true"></canvas>
+        <h1>Bonjour, je suis Jarvis.</h1>
+        <p class="subtitle">Version statique GitHub Pages</p>
+      </header>
+      <p class="notice">
+        Le chat et les actions GitHub nécessitent le déploiement complet sur Mistral.
+        Le code source est disponible sur
+        <a href="https://github.com/pielenzo10-ship-it/Jarvis">GitHub</a>.
+      </p>
+      <form onsubmit="return false">
+        <input placeholder="Chat indisponible en version statique" disabled />
+        <button type="submit" disabled>Envoyer</button>
+      </form>
+    </main>
+    <script>
+      const canvas = document.getElementById("sphere");
+      const context = canvas.getContext("2d");
+      const size = 224;
+      const ratio = window.devicePixelRatio || 1;
+      canvas.width = size * ratio;
+      canvas.height = size * ratio;
+      context.scale(ratio, ratio);
+
+      const count = 140;
+      const points = Array.from({ length: count }, (_, index) => {
+        const y = 1 - (index / (count - 1)) * 2;
+        const radius = Math.sqrt(1 - y * y);
+        const theta = Math.PI * (3 - Math.sqrt(5)) * index;
+        return {
+          x: Math.cos(theta) * radius,
+          y,
+          z: Math.sin(theta) * radius,
+        };
+      });
+
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      const draw = (time) => {
+        context.clearRect(0, 0, size, size);
+        const rotation = reduced ? 0.6 : time * 0.00035;
+        const cosine = Math.cos(rotation);
+        const sine = Math.sin(rotation);
+        const center = size / 2;
+        const radius = size * 0.38;
+
+        for (const point of points) {
+          const x = point.x * cosine - point.z * sine;
+          const z = point.x * sine + point.z * cosine;
+          const perspective = 1.7 / (1.7 - z * 0.55);
+          const alpha = 0.2 + ((z + 1) / 2) * 0.8;
+          context.beginPath();
+          context.fillStyle = `rgba(125, 211, 252, ${alpha})`;
+          context.arc(
+            center + x * radius * perspective,
+            center + point.y * radius * perspective,
+            1.1 + perspective * 0.45,
+            0,
+            Math.PI * 2,
+          );
+          context.fill();
+        }
+
+        if (!reduced) requestAnimationFrame(draw);
+      };
+
+      draw(0);
+    </script>
+  </body>
+</html>
