@@ -32,7 +32,7 @@ mistral deploy --name jarvis --yes
 
 ## Version mobile gratuite avec GitHub Pages
 
-La page `index.html` à la racine est une version autonome de Jarvis pour téléphone. Elle utilise la reconnaissance vocale et la synthèse vocale du navigateur, sans clé API. Elle peut donner la météo avec Open-Meteo, ouvrir des itinéraires avec Google Maps et répondre à des questions factuelles avec Wikipedia. L’application Mistral existante reste dans `jarvis/`.
+La page `index.html` à la racine est une version autonome de Jarvis pour téléphone. Elle utilise la reconnaissance vocale et la synthèse vocale du navigateur, sans clé API. Elle peut donner la météo avec Open-Meteo, ouvrir des itinéraires avec Google Maps et répondre à des questions factuelles avec Wikipedia. Les réponses réseau sont mises en cache quelques minutes pour accélérer les questions répétées. L’application Mistral existante reste dans `jarvis/`.
 
 Pour la publier gratuitement :
 
