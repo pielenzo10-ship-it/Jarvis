@@ -39,6 +39,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 .hint{color:var(--dim);font-size:.78rem;text-align:center;max-width:520px;margin:0}
 #apiSettings{width:100%;max-width:520px;color:var(--dim);font-size:.9rem}
 #apiSettings summary{cursor:pointer;padding:8px 0}
+#sommaire #apiSettings{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}
+#sommaire #apiSettings summary{color:var(--fg);font-weight:700}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
@@ -71,17 +73,10 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 17</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 18</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
-<details id="apiSettings" open>
-<summary>Clé API Groq (obligatoire)</summary>
-<label for="groqKey">Clé API Groq</label>
-<input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off" required aria-required="true">
-<button id="saveGroqKey" type="button">Activer</button>
-<p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. Elle sera enregistrée dans ce navigateur.</p>
-</details>
 <button id="mic" type="button" hidden>Parler</button>
 <form id="question">
 <input id="q" name="question" placeholder="Écris ta question…" autocomplete="off" enterkeyhint="send" aria-label="Ta question">
@@ -100,6 +95,13 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
 <button id="quickDate" type="button"><span aria-hidden="true">📅</span> « Date »</button>
 </div>
+<details id="apiSettings">
+<summary>Clé API Groq (obligatoire)</summary>
+<label for="groqKey">Clé API Groq</label>
+<input id="groqKey" type="password" placeholder="Colle ta clé Groq" autocomplete="off" required aria-required="true">
+<button id="saveGroqKey" type="button">Activer</button>
+<p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. Elle sera enregistrée dans ce navigateur.</p>
+</details>
 </aside>
 <section id="pageView" hidden>
 <div id="appBar">
@@ -187,10 +189,10 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.disabled = !enabled;
     mic.disabled = !enabled || mic.hidden;
     byId('send').disabled = !enabled;
-    menuToggle.disabled = !enabled;
+    menuToggle.disabled = systemsPaused;
     shutdownButton.disabled = !enabled;
     quickButtons.forEach(button => { button.disabled = !enabled; });
-    if (!enabled) setSommaireOpen(false);
+    if (!enabled && systemsPaused) setSommaireOpen(false);
   }
 
   function startShutdown() {
@@ -706,6 +708,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       stored = false;
     }
     setJarvisEnabled(Boolean(groqApiKey));
+    if (groqApiKey) setSommaireOpen(false);
     groqStatus.textContent = groqApiKey ? (stored ? 'Clé Groq active et enregistrée dans ce navigateur.' : 'Clé Groq active pour cette page, mais non enregistrée.') : 'La clé Groq est obligatoire pour utiliser Jarvis.';
   });
 
