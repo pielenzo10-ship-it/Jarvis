@@ -56,6 +56,11 @@
   let cameraAnimation = null;
   let cameraRunning = false;
   let cameraRequest = 0;
+  let cameraOffset = {x: 0, y: 0};
+  let cameraScale = 1;
+  let cameraUserRotation = 0;
+  const cameraPointers = new Map();
+  let cameraGesture = null;
   let cameraVideo = null;
   let cameraCanvas = null;
   let cameraShape = 'cube';
@@ -553,7 +558,7 @@
   };
 
   function projectCameraPoint(point, seconds, width, height) {
-    const rotationY = seconds * 0.7;
+    const rotationY = seconds * 0.7 + cameraUserRotation;
     const rotationX = 0.35;
     const cosY = Math.cos(rotationY);
     const sinY = Math.sin(rotationY);
@@ -564,8 +569,8 @@
     const y = point[1] * cosX - z * sinX;
     const depth = point[1] * sinX + z * cosX;
     const perspective = 1 / (1 - depth * 0.22);
-    const scale = Math.min(width, height) * 0.22;
-    return {x: width / 2 + x * scale * perspective, y: height / 2 + y * scale * perspective};
+    const scale = Math.min(width, height) * 0.22 * cameraScale;
+    return {x: width / 2 + cameraOffset.x + x * scale * perspective, y: height / 2 + cameraOffset.y + y * scale * perspective};
   }
 
   function drawCameraObject(time) {
@@ -605,6 +610,11 @@
     }
     cameraStream = null;
     if (cameraVideo) cameraVideo.srcObject = null;
+    cameraOffset = {x: 0, y: 0};
+    cameraScale = 1;
+    cameraUserRotation = 0;
+    cameraPointers.clear();
+    cameraGesture = null;
   }
 
   async function startCamera(status, request, video) {
@@ -655,7 +665,7 @@
 
   function renderCamera(content) {
     content.replaceChildren();
-    content.append(make('p', '', 'Active la caméra pour visualiser des objets 3D en direct par-dessus. La vidéo n’est ni enregistrée ni envoyée.'));
+    content.append(make('p', '', 'Active la caméra pour visualiser des objets 3D en direct par-dessus. Glisse avec un doigt pour déplacer, pince avec deux doigts pour zoomer et tourner. La vidéo n’est ni enregistrée ni envoyée.'));
     const stage = make('div', 'camera-stage');
     const video = make('video');
     video.autoplay = true;
@@ -671,6 +681,67 @@
     content.append(stage);
     cameraVideo = video;
     cameraCanvas = canvas;
+    stage.style.touchAction = 'none';
+    const pointers = cameraPointers;
+    const distance = (first, second) => Math.hypot(first.x - second.x, first.y - second.y);
+    const angle = (first, second) => Math.atan2(second.y - first.y, second.x - first.x);
+    const redraw = () => { if (cameraRunning) drawCameraObject(Date.now()); };
+    stage.addEventListener('pointerdown', event => {
+      if (stage.setPointerCapture) {
+        try { stage.setPointerCapture(event.pointerId); } catch (error) {}
+      }
+      pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+      if (pointers.size === 1) {
+        const [point] = pointers.values();
+        cameraGesture = {type: 'drag', startX: point.x, startY: point.y, offsetX: cameraOffset.x, offsetY: cameraOffset.y};
+      } else if (pointers.size === 2) {
+        const [first, second] = [...pointers.values()];
+        cameraGesture = {
+          type: 'pinch',
+          startDistance: distance(first, second),
+          startAngle: angle(first, second),
+          startScale: cameraScale,
+          startRotation: cameraUserRotation,
+          startMidX: (first.x + second.x) / 2,
+          startMidY: (first.y + second.y) / 2,
+          offsetX: cameraOffset.x,
+          offsetY: cameraOffset.y
+        };
+      }
+    });
+    stage.addEventListener('pointermove', event => {
+      if (!pointers.has(event.pointerId)) return;
+      pointers.set(event.pointerId, {x: event.clientX, y: event.clientY});
+      const scaleX = stage.clientWidth ? canvas.width / stage.clientWidth : 1;
+      const scaleY = stage.clientHeight ? canvas.height / stage.clientHeight : 1;
+      if (pointers.size === 1 && cameraGesture && cameraGesture.type === 'drag') {
+        const [point] = pointers.values();
+        cameraOffset.x = cameraGesture.offsetX + (point.x - cameraGesture.startX) * scaleX;
+        cameraOffset.y = cameraGesture.offsetY + (point.y - cameraGesture.startY) * scaleY;
+      } else if (pointers.size === 2 && cameraGesture && cameraGesture.type === 'pinch') {
+        const [first, second] = [...pointers.values()];
+        const currentDistance = distance(first, second);
+        const currentAngle = angle(first, second);
+        if (cameraGesture.startDistance > 0) cameraScale = Math.min(3, Math.max(0.4, cameraGesture.startScale * currentDistance / cameraGesture.startDistance));
+        cameraUserRotation = cameraGesture.startRotation + currentAngle - cameraGesture.startAngle;
+        const midX = (first.x + second.x) / 2;
+        const midY = (first.y + second.y) / 2;
+        cameraOffset.x = cameraGesture.offsetX + (midX - cameraGesture.startMidX) * scaleX;
+        cameraOffset.y = cameraGesture.offsetY + (midY - cameraGesture.startMidY) * scaleY;
+      }
+      redraw();
+    });
+    const endPointer = event => {
+      pointers.delete(event.pointerId);
+      if (pointers.size === 1) {
+        const [point] = pointers.values();
+        cameraGesture = {type: 'drag', startX: point.x, startY: point.y, offsetX: cameraOffset.x, offsetY: cameraOffset.y};
+      } else if (pointers.size === 0) {
+        cameraGesture = null;
+      }
+    };
+    stage.addEventListener('pointerup', endPointer);
+    stage.addEventListener('pointercancel', endPointer);
     const status = make('p', '', 'Caméra hors.');
     const controls = make('div', 'feature-actions');
     controls.append(makeButton('Activer la caméra', () => {
@@ -680,6 +751,12 @@
     controls.append(makeButton('Arrêter', () => {
       stopCamera();
       status.textContent = 'Caméra arrêtée.';
+    }));
+    controls.append(makeButton('Recentrer', () => {
+      cameraOffset = {x: 0, y: 0};
+      cameraScale = 1;
+      cameraUserRotation = 0;
+      redraw();
     }));
     content.append(controls);
     const select = make('select');
