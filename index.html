@@ -94,7 +94,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 29</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 30</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -152,7 +152,7 @@ textarea{min-height:120px;resize:vertical}
   const context = canvas.getContext('2d');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const TAU = Math.PI * 2;
-  const particles = Array.from({length: 180}, (_, index) => ({
+  const particles = Array.from({length: 90}, (_, index) => ({
     angle: index * 2.39996,
     radius: 205 + (index % 9) * 8,
     speed: 0.015 + (index % 5) * 0.006,
@@ -166,12 +166,12 @@ textarea{min-height:120px;resize:vertical}
   const sphereLines = [];
   for (const latitude of [-1, -0.5, 0, 0.5, 1]) {
     const line = [];
-    for (let index = 0; index <= 48; index += 1) line.push(spherePoint(latitude, index / 48 * TAU));
+    for (let index = 0; index <= 32; index += 1) line.push(spherePoint(latitude, index / 32 * TAU));
     sphereLines.push(line);
   }
-  for (let longitude = 0; longitude < TAU; longitude += Math.PI / 6) {
+  for (let longitude = 0; longitude < TAU; longitude += Math.PI / 4) {
     const line = [];
-    for (let index = 0; index <= 32; index += 1) line.push(spherePoint(-Math.PI / 2 + index / 32 * Math.PI, longitude));
+    for (let index = 0; index <= 24; index += 1) line.push(spherePoint(-Math.PI / 2 + index / 24 * Math.PI, longitude));
     sphereLines.push(line);
   }
   const orbitRings = [
@@ -247,8 +247,12 @@ textarea{min-height:120px;resize:vertical}
 
   function draw(time) {
     if (systemsPaused) return;
+    if (document.hidden || homeView.hidden) {
+      requestAnimationFrame(draw);
+      return;
+    }
     const currentTime = time || 0;
-    if (!reducedMotion && currentTime - lastDraw < 33) {
+    if (!reducedMotion && currentTime - lastDraw < 40) {
       requestAnimationFrame(draw);
       return;
     }
@@ -317,7 +321,7 @@ textarea{min-height:120px;resize:vertical}
     context.stroke();
 
     for (const ring of orbitRings) {
-      const segments = ring.arc === TAU ? 96 : 64;
+      const segments = ring.arc === TAU ? 64 : 48;
       const startAngle = ring.offset + seconds * ring.speed;
       context.beginPath();
       for (let index = 0; index <= segments; index += 1) {
@@ -334,7 +338,7 @@ textarea{min-height:120px;resize:vertical}
       context.strokeStyle = `rgba(${palette.ring},${ring.alpha})`;
       context.lineWidth = ring.width;
       context.shadowColor = `rgba(${palette.ringShadow},0.8)`;
-      context.shadowBlur = ring.width > 4 ? 18 : 0;
+      context.shadowBlur = ring.width > 4 ? 8 : 0;
       context.stroke();
     }
     context.shadowBlur = 0;
