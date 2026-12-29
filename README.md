@@ -32,7 +32,7 @@ mistral deploy --name jarvis --yes
 
 ## Version mobile gratuite avec GitHub Pages
 
-La page `index.html` à la racine est une version autonome de Jarvis pour téléphone. Elle utilise la reconnaissance vocale et la synthèse vocale du navigateur. Elle peut donner la météo avec Open-Meteo, ouvrir des itinéraires avec Google Maps et répondre à des questions avec Groq. **La clé Groq est obligatoire : sans elle, Jarvis est bloqué.** Ouvre **Clé API Groq (obligatoire)**, colle ta clé et clique sur **Activer**. La clé reste en mémoire, n’est pas affichée et n’est ni enregistrée ni commitée. Le sommaire pliable à gauche propose quatre boutons entre guillemets : **« Météo »**, **« Informations d’aujourd’hui »**, **« Carte interactive »** et **« Date »**. L’en-tête affiche aussi la version **« mark 7 »**. L’application Mistral existante reste dans `jarvis/`.
+La page `index.html` à la racine est une version autonome de Jarvis pour téléphone. Elle utilise la reconnaissance vocale et la synthèse vocale du navigateur. Elle peut donner la météo avec Open-Meteo, ouvrir des itinéraires avec Google Maps et répondre à des questions avec Groq. **La clé Groq est obligatoire : sans elle, Jarvis est bloqué.** Ouvre **Clé API Groq (obligatoire)**, colle ta clé et clique sur **Activer**. La clé reste en mémoire, n’est pas affichée et n’est ni enregistrée ni commitée. Le sommaire est un tiroir latéral à gauche, ouvert avec le bouton **☰** et refermé avec **×** ou en touchant l’arrière-plan. Il propose quatre boutons entre guillemets : **« Météo »**, **« Informations d’aujourd’hui »**, **« Carte interactive »** et **« Date »**. L’en-tête affiche aussi la version **« mark 7 »**. L’application Mistral existante reste dans `jarvis/`.
 
 Pour la publier gratuitement :
 

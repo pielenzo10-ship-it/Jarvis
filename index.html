@@ -35,11 +35,13 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
-#sommaire{position:fixed;left:8px;top:80px;z-index:20;width:min(72vw,220px);color:var(--fg)}
-#sommaire summary{display:inline-block;cursor:pointer;background:var(--panel);color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:8px 14px;min-height:40px;list-style:none}
-#sommaire summary::-webkit-details-marker{display:none}
-.sommaire-links{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:16px;max-height:calc(100dvh - 160px);overflow:auto}
-#sommaire button{width:100%;min-height:44px;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.85rem}
+#menuToggle{position:fixed;left:8px;top:80px;z-index:30;width:44px;height:44px;padding:0;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:1.2rem}
+#menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+#sommaire{position:fixed;left:0;top:0;bottom:0;width:min(85vw,300px);background:var(--bg);border-right:1px solid var(--line);padding:16px;z-index:30;overflow:auto;color:var(--fg)}
+.sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}
+#menuClose{width:40px;height:40px;padding:0;font-size:1.4rem}
+.sommaire-links{display:flex;flex-direction:column;gap:8px}
+#sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.9rem}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -51,15 +53,17 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <h1>Bonjour, je suis Jarvis.</h1>
 <p id="versionCounter" aria-label="Version de Jarvis">mark 7</p>
 </header>
-<details id="sommaire" aria-label="Sommaire">
-<summary>Sommaire</summary>
+<button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
+<div id="menuBackdrop" hidden></div>
+<aside id="sommaire" aria-label="Sommaire" aria-hidden="true" hidden>
+<div class="sommaire-header"><strong>Jarvis</strong><button id="menuClose" type="button" aria-label="Fermer le sommaire">×</button></div>
 <div class="sommaire-links">
-<button id="quickWeather" type="button">« Météo »</button>
-<button id="quickToday" type="button">« Informations d’aujourd’hui »</button>
-<button id="quickMap" type="button">« Carte interactive »</button>
-<button id="quickDate" type="button">« Date »</button>
+<button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
+<button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
+<button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
+<button id="quickDate" type="button"><span aria-hidden="true">📅</span> « Date »</button>
 </div>
-</details>
+</aside>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
 <details id="apiSettings" open>
@@ -101,16 +105,30 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
   const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickDate'].map(byId);
+  const sommaire = byId('sommaire');
+  const menuToggle = byId('menuToggle');
+  const menuBackdrop = byId('menuBackdrop');
+  const menuClose = byId('menuClose');
 
   const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const clean = value => value.replace(/\s+/g, ' ').trim();
   const queryAfter = (value, expression) => clean(value.replace(expression, ' ')) || value;
 
+  function setSommaireOpen(open) {
+    sommaire.hidden = !open;
+    sommaire.setAttribute('aria-hidden', String(!open));
+    menuToggle.hidden = open;
+    menuToggle.setAttribute('aria-expanded', String(open));
+    menuBackdrop.hidden = !open;
+  }
+
   function setJarvisEnabled(enabled) {
     input.disabled = !enabled;
     mic.disabled = !enabled || mic.hidden;
     byId('send').disabled = !enabled;
+    menuToggle.disabled = !enabled;
     quickButtons.forEach(button => { button.disabled = !enabled; });
+    if (!enabled) setSommaireOpen(false);
   }
 
   function draw(time) {
@@ -412,10 +430,14 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.value = '';
   });
 
-  byId('quickWeather').addEventListener('click', () => ask('météo'));
-  byId('quickToday').addEventListener('click', () => ask('informations du jour'));
-  byId('quickMap').addEventListener('click', () => ask('carte interactive'));
-  byId('quickDate').addEventListener('click', () => ask('quelle date'));
+  byId('quickWeather').addEventListener('click', () => { setSommaireOpen(false); ask('météo'); });
+  byId('quickToday').addEventListener('click', () => { setSommaireOpen(false); ask('informations du jour'); });
+  byId('quickMap').addEventListener('click', () => { setSommaireOpen(false); ask('carte interactive'); });
+  byId('quickDate').addEventListener('click', () => { setSommaireOpen(false); ask('quelle date'); });
+
+  menuToggle.addEventListener('click', () => setSommaireOpen(true));
+  menuClose.addEventListener('click', () => setSommaireOpen(false));
+  menuBackdrop.addEventListener('click', () => setSommaireOpen(false));
 
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
