@@ -29,3 +29,7 @@ Après avoir poussé le code sur GitHub et configuré les secrets dans Mistral S
 cd jarvis
 mistral deploy --name jarvis --yes
 ```
+
+## Version statique GitHub Pages
+
+Le dossier `pages/` contient une page statique sans chat. Dans les settings du dépôt, active **Pages → Build and deployment → Source: GitHub Actions**. Le workflow `pages.yml` déploie ensuite cette page sur GitHub Pages.
