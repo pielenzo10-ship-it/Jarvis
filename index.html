@@ -44,7 +44,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
-#menuToggle{position:fixed;left:8px;top:80px;z-index:30;width:44px;height:44px;padding:0;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:1.2rem}
+#menuToggle{position:fixed;left:8px;top:max(12px,env(safe-area-inset-top));z-index:30;width:44px;height:44px;padding:0;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:1.2rem}
 #menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
 #sommaire{position:fixed;left:0;top:0;bottom:0;width:min(85vw,300px);background:var(--panel);border-right:1px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg)}
 .sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:var(--acc);color:var(--bg);padding:12px;border-radius:12px}
@@ -91,7 +91,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 19</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 20</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
