@@ -35,8 +35,11 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
-#sommaire{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:520px;justify-content:center}
-#sommaire button{flex:1 1 45%;min-width:140px;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.9rem}
+#sommaire{position:fixed;left:8px;top:80px;z-index:20;width:min(72vw,220px);color:var(--fg)}
+#sommaire summary{display:inline-block;cursor:pointer;background:var(--panel);color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:8px 14px;min-height:40px;list-style:none}
+#sommaire summary::-webkit-details-marker{display:none}
+.sommaire-links{display:flex;flex-direction:column;gap:8px;margin-top:8px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:16px;max-height:calc(100dvh - 160px);overflow:auto}
+#sommaire button{width:100%;min-height:44px;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.85rem}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -48,12 +51,15 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <h1>Bonjour, je suis Jarvis.</h1>
 <p id="versionCounter" aria-label="Version de Jarvis">mark 7</p>
 </header>
-<nav id="sommaire" aria-label="Sommaire">
+<details id="sommaire" aria-label="Sommaire">
+<summary>Sommaire</summary>
+<div class="sommaire-links">
 <button id="quickWeather" type="button">« Météo »</button>
 <button id="quickToday" type="button">« Informations d’aujourd’hui »</button>
 <button id="quickMap" type="button">« Carte interactive »</button>
 <button id="quickDate" type="button">« Date »</button>
-</nav>
+</div>
+</details>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
 <details id="apiSettings" open>
