@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#040a14">
+<meta name="description" content="Jarvis, assistant vocal et texte en français, dans une version mobile gratuite sans clé API.">
+<title>Jarvis — assistant mobile</title>
+<style>
+:root{color-scheme:dark;--bg:#040a14;--panel:#0b1a2b;--fg:#e8f4ff;--dim:#8aa6bf;--acc:#6fd3ff;--line:#24415c}
+*{box-sizing:border-box}
+html,body{min-height:100%;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;gap:10px;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));min-height:100vh;min-height:100dvh}
+header{display:flex;flex-direction:column;align-items:center;text-align:center;flex:0 0 auto}
+h1{font-size:clamp(1.35rem,5vw,1.8rem);margin:0}
+canvas{width:min(68vw,260px);aspect-ratio:1;flex:0 1 auto;min-height:0}
+#log{flex:1 1 auto;min-height:96px;overflow:auto;width:100%;max-width:520px;display:flex;flex-direction:column;gap:8px;overscroll-behavior:contain}
+.message{max-width:88%;border-radius:18px;padding:10px 14px;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.user{align-self:flex-end;background:#16324a}
+.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+#st{color:var(--dim);font-size:.9rem;text-align:center;min-height:1.3em}
+form{display:flex;gap:8px;width:100%;max-width:520px;flex:0 0 auto}
+input,button{font:inherit;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--fg);padding:12px 16px;min-height:48px}
+input{flex:1;min-width:0}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
+#send{background:var(--acc);color:var(--bg);font-weight:700}
+#mic{background:var(--acc);color:var(--bg);font-weight:700;width:100%;max-width:520px;flex:0 0 auto}
+.action{display:block;width:100%;max-width:520px;text-align:center;text-decoration:none;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:12px 16px;min-height:48px;background:var(--panel)}
+.hint{color:var(--dim);font-size:.78rem;text-align:center;max-width:520px;margin:0}
+[hidden]{display:none!important}
+@media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+<canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
+<h1>Bonjour, je suis Jarvis.</h1>
+</header>
+<div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
+<div id="st" role="status">Version locale gratuite, sans clé API.</div>
+<button id="mic" type="button" hidden>Parler</button>
+<form id="question">
+<input id="q" name="question" placeholder="Écris ta question…" autocomplete="off" enterkeyhint="send" aria-label="Ta question">
+<button id="send" type="submit">Envoyer</button>
+</form>
+<a id="action" class="action" href="#" target="_blank" rel="noopener" hidden></a>
+<p class="hint">Parle ou écris. Les boutons d’action ouvrent des services externes ; tu gardes le contrôle.</p>
+<script>
+(() => {
+  const byId = id => document.getElementById(id);
+  const log = byId('log');
+  const status = byId('st');
+  const input = byId('q');
+  const mic = byId('mic');
+  const action = byId('action');
+  const canvas = byId('orb');
+  const context = canvas.getContext('2d');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const points = Array.from({length: 420}, (_, index) => ({
+    angle: Math.acos(1 - 2 * (index + 0.5) / 420),
+    spiral: index * 2.39996
+  }));
+  let mode = 'idle';
+  let energy = 0;
+  let busy = false;
+  let listening = false;
+  let finalTranscript = '';
+  let recognition = null;
+
+  const normalize = value => value.toLocaleLowerCase('fr').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const clean = value => value.replace(/\s+/g, ' ').trim();
+  const queryAfter = (value, expression) => clean(value.replace(expression, ' ')) || value;
+
+  function draw(time) {
+    const seconds = reducedMotion ? 0 : time / 1000;
+    const goal = {idle: 0.05, listen: 0.5, think: 0.25, speak: 0.8}[mode] || 0.05;
+    energy += (goal - energy) * 0.08;
+    context.clearRect(0, 0, 600, 600);
+    for (const point of points) {
+      const radius = 190 * (1 + energy * 0.18 * Math.sin(point.angle * 6 + seconds * 5) + 0.04 * Math.sin(point.spiral + seconds));
+      const rotation = point.spiral + seconds * (mode === 'think' ? 1.6 : 0.35);
+      const depth = Math.sin(point.angle) * Math.sin(rotation);
+      context.fillStyle = `rgba(111,211,255,${0.3 + 0.6 * (depth + 1) / 2})`;
+      context.fillRect(300 + radius * Math.sin(point.angle) * Math.cos(rotation), 300 + radius * Math.cos(point.angle), 3 + depth, 3 + depth);
+    }
+    if (!reducedMotion) requestAnimationFrame(draw);
+  }
+
+  function show(text, className) {
+    const element = document.createElement('div');
+    element.className = `message ${className || 'assistant'}`;
+    element.textContent = text;
+    log.append(element);
+    while (log.children.length > 40) log.firstElementChild.remove();
+    log.scrollTop = log.scrollHeight;
+    return element;
+  }
+
+  function showAction(label, url) {
+    action.textContent = label;
+    action.href = url;
+    action.hidden = false;
+  }
+
+  function hideAction() {
+    action.hidden = true;
+    action.removeAttribute('href');
+  }
+
+  function speak(text) {
+    if (!window.speechSynthesis) {
+      mode = 'idle';
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'fr-FR';
+    utterance.rate = 1.05;
+    utterance.onstart = () => { mode = 'speak'; };
+    utterance.onend = utterance.onerror = () => { mode = 'idle'; };
+    mode = 'idle';
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function localAnswer(question) {
+    const q = normalize(question);
+    const now = new Date();
+
+    if (/\b(aide|que sais tu faire|commandes)\b/.test(q)) {
+      return {text: 'Je peux chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et donner l’heure ou la date. Dis-moi ce que tu veux faire.'};
+    }
+    if (/\b(bonjour|salut|coucou|hey)\b/.test(q) && q.length < 40) {
+      return {text: 'Bonjour ! Je suis Jarvis. Que veux-tu faire ?'};
+    }
+    if (/\b(quelle heure|heures il est|a quelle heure)\b/.test(q)) {
+      return {text: `Il est ${new Intl.DateTimeFormat('fr-FR', {hour: '2-digit', minute: '2-digit'}).format(now)}.`};
+    }
+    if (/\b(quelle date|nous sommes nous)\b/.test(q)) {
+      return {text: `Nous sommes le ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(now)}.`};
+    }
+    if (q.includes('youtube') || /\b(video|videos|musique video)\b/.test(q)) {
+      const query = queryAfter(question, /(youtube|vid[ée]os?)/gi);
+      return {text: 'Je prépare une recherche YouTube.', action: {label: 'Ouvrir YouTube', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}};
+    }
+    if (q.includes('spotify')) {
+      const query = queryAfter(question, /spotify/gi);
+      return {text: 'Je prépare une recherche Spotify.', action: {label: 'Ouvrir Spotify', url: `https://open.spotify.com/search/${encodeURIComponent(query)}`}};
+    }
+    if (q.includes('maps') || q.includes('carte') || q.includes('itineraire') || q.includes('localise')) {
+      const query = queryAfter(question, /(maps|cartes?|itin[ée]raire|localise)/gi);
+      return {text: 'Je prépare une recherche Maps.', action: {label: 'Ouvrir Maps', url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`}};
+    }
+    if (q.includes('whatsapp')) {
+      const query = queryAfter(question, /whatsapp/gi);
+      return {text: 'Je prépare un message WhatsApp. Tu pourras vérifier le destinataire avant l’envoi.', action: {label: 'Ouvrir WhatsApp', url: `https://wa.me/?text=${encodeURIComponent(query)}`}};
+    }
+    if (q.includes('github')) {
+      const query = queryAfter(question, /(ouvre|recherche|cherche|github)/gi);
+      const url = /\b(ouvre|recherche|cherche)\b/.test(q) && query !== question ? `https://github.com/search?q=${encodeURIComponent(query)}&type=repositories` : 'https://github.com';
+      return {text: 'Je prépare une ouverture GitHub.', action: {label: 'Ouvrir GitHub', url}};
+    }
+    if (q.includes('agenda') || q.includes('calendrier') || q.includes('rendez-vous') || q.includes('rdv')) {
+      const title = queryAfter(question, /(agenda|calendrier|rendez-vous|rdv)/gi) || 'Rendez-vous';
+      return {text: 'Je prépare un événement Google Agenda. Vérifie la date et l’heure avant de l’enregistrer.', action: {label: 'Ouvrir Google Agenda', url: `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}`}};
+    }
+    if (q.includes('e-mail') || q.includes('email') || q.includes(' mail ')) {
+      return {text: 'Je prépare un e-mail. Tu pourras vérifier le contenu avant l’envoi.', action: {label: 'Ouvrir la messagerie', url: `mailto:?subject=${encodeURIComponent('Message de Jarvis')}&body=${encodeURIComponent(question)}`}};
+    }
+    if (q.includes('recherche') || q.includes('cherche') || q.includes('google') || q.includes('web')) {
+      const query = queryAfter(question, /(recherche|cherche|google|sur le web)/gi);
+      return {text: `Je peux chercher « ${query} » sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(query)}`}};
+    }
+
+    return {text: `Je fonctionne en mode local gratuit et je ne peux pas répondre à « ${question} » avec une IA distante. Je peux toutefois le rechercher sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(question)}`}};
+  }
+
+  function ask(question) {
+    const text = clean(question);
+    if (!text || busy) return;
+    busy = true;
+    mode = 'think';
+    hideAction();
+    input.disabled = true;
+    mic.disabled = true;
+    byId('send').disabled = true;
+    show(text, 'user');
+    const answerElement = show('…');
+    status.textContent = 'Jarvis réfléchit…';
+
+    try {
+      const result = localAnswer(text);
+      answerElement.textContent = result.text;
+      if (result.action) showAction(result.action.label, result.action.url);
+      status.textContent = 'Réponse locale, sans clé API.';
+      speak(result.text);
+    } catch (error) {
+      answerElement.textContent = 'Jarvis a rencontré une erreur. Réessaie.';
+      status.textContent = 'Une erreur est survenue.';
+      mode = 'idle';
+    } finally {
+      busy = false;
+      input.disabled = false;
+      mic.disabled = false;
+      byId('send').disabled = false;
+      input.focus({preventScroll: true});
+    }
+  }
+
+  byId('question').addEventListener('submit', event => {
+    event.preventDefault();
+    ask(input.value);
+    input.value = '';
+  });
+
+  const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (Recognition) {
+    recognition = new Recognition();
+    recognition.lang = 'fr-FR';
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    recognition.onstart = () => {
+      listening = true;
+      finalTranscript = '';
+      mode = 'listen';
+      mic.textContent = 'Terminer';
+      status.textContent = 'Je t’écoute…';
+    };
+    recognition.onresult = event => {
+      let interim = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const transcript = event.results[index][0].transcript;
+        if (event.results[index].isFinal) finalTranscript += transcript;
+        else interim += transcript;
+      }
+      status.textContent = clean(`${finalTranscript} ${interim}`) || 'Je t’écoute…';
+    };
+    recognition.onerror = event => {
+      listening = false;
+      mic.textContent = 'Parler';
+      mode = 'idle';
+      status.textContent = event.error === 'not-allowed' ? 'Autorise le micro dans ton navigateur.' : 'Micro indisponible. Écris ta question.';
+    };
+    recognition.onend = () => {
+      listening = false;
+      mic.textContent = 'Parler';
+      if (mode === 'listen') mode = 'idle';
+      const transcript = clean(finalTranscript);
+      if (transcript) ask(transcript);
+      else if (!busy) status.textContent = 'Aucune parole détectée. Réessaie ou écris.';
+    };
+    mic.hidden = false;
+    status.textContent = 'Appuie sur Parler ou écris ta question.';
+  } else {
+    status.textContent = 'Micro non disponible sur ce navigateur. Écris ta question.';
+  }
+
+  mic.addEventListener('click', () => {
+    if (!recognition) return;
+    if (listening) {
+      recognition.stop();
+      return;
+    }
+    if (window.speechSynthesis) window.speechSynthesis.cancel();
+    hideAction();
+    try {
+      recognition.start();
+    } catch (error) {
+      status.textContent = 'Le micro est déjà en cours d’utilisation.';
+    }
+  });
+
+  requestAnimationFrame(draw);
+})();
+</script>
+</body>
+</html>
