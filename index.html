@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040a14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Jarvis">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <meta name="description" content="Jarvis, assistant vocal et texte en français : météo, itinéraires, recherches et questions, avec clé Groq obligatoire.">
 <link rel="preconnect" href="https://api.groq.com">
 <title>Jarvis — assistant mobile</title>
@@ -66,7 +71,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 15</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 16</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
