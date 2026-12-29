@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#040a14">
-<meta name="description" content="Jarvis, assistant vocal et texte en français, dans une version mobile gratuite sans clé API.">
+<meta name="description" content="Jarvis, assistant vocal et texte en français : météo, itinéraires, recherches et questions, dans une version mobile gratuite sans clé API.">
 <title>Jarvis — assistant mobile</title>
 <style>
 :root{color-scheme:dark;--bg:#040a14;--panel:#0b1a2b;--fg:#e8f4ff;--dim:#8aa6bf;--acc:#6fd3ff;--line:#24415c}
@@ -39,14 +39,14 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <h1>Bonjour, je suis Jarvis.</h1>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
-<div id="st" role="status">Version locale gratuite, sans clé API.</div>
+<div id="st" role="status">Gratuit, sans clé API.</div>
 <button id="mic" type="button" hidden>Parler</button>
 <form id="question">
 <input id="q" name="question" placeholder="Écris ta question…" autocomplete="off" enterkeyhint="send" aria-label="Ta question">
 <button id="send" type="submit">Envoyer</button>
 </form>
 <a id="action" class="action" href="#" target="_blank" rel="noopener" hidden></a>
-<p class="hint">Parle ou écris. Les boutons d’action ouvrent des services externes ; tu gardes le contrôle.</p>
+<p class="hint">Météo : Open-Meteo · Questions : Wikipedia · Itinéraires : Google Maps.</p>
 <script>
 (() => {
   const byId = id => document.getElementById(id);
@@ -124,12 +124,137 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     window.speechSynthesis.speak(utterance);
   }
 
-  function localAnswer(question) {
+  async function fetchJson(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return response.json();
+  }
+
+  function weatherLabel(code) {
+    if (code === 0) return 'ciel dégagé';
+    if (code === 1 || code === 2) return 'partiellement nuageux';
+    if (code === 3) return 'ciel couvert';
+    if (code === 45 || code === 48) return 'brouillard';
+    if ([51, 53, 55, 56, 57].includes(code)) return 'bruine';
+    if ([61, 63, 65, 66, 67, 80, 81, 82].includes(code)) return 'pluie';
+    if ([71, 73, 75, 77, 85, 86].includes(code)) return 'neige';
+    if ([95, 96, 99].includes(code)) return 'orage';
+    return 'conditions variables';
+  }
+
+  function currentPosition() {
+    if (!navigator.geolocation) return Promise.resolve(null);
+    return new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        position => resolve(position),
+        () => resolve(null),
+        {enableHighAccuracy: false, timeout: 8000, maximumAge: 300000}
+      );
+    });
+  }
+
+  function weatherCity(question) {
+    const match = question.match(/(?:m[ée]t[ée]o|temp[ée]rature)(?:\s+(?:à|a|de|pour|en))?\s+(.+)$/i);
+    if (!match) return '';
+    return clean(match[1])
+      .replace(/^(à|a|de|pour|en)\s+/i, '')
+      .replace(/\s+(aujourd['’]?hui|maintenant|en ce moment)$/i, '')
+      .replace(/[.?!]+$/, '')
+      .trim();
+  }
+
+  async function weatherAnswer(question) {
+    const city = weatherCity(question);
+    let place = null;
+    if (city && !/^(ici|maintenant|aujourd['’]?hui|en ce moment)$/i.test(city)) {
+      const data = await fetchJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1&language=fr&format=json`);
+      place = data.results && data.results[0];
+      if (!place) return {text: `Je ne trouve pas la ville « ${city} ». Essaie avec une autre orthographe.`};
+    } else {
+      const position = await currentPosition();
+      if (!position) return {text: 'Pour la météo, dis-moi une ville, par exemple « météo à Lyon », ou autorise la localisation.'};
+      place = {name: 'ta position', latitude: position.coords.latitude, longitude: position.coords.longitude};
+    }
+
+    const params = new URLSearchParams({
+      latitude: place.latitude,
+      longitude: place.longitude,
+      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+      daily: 'temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      timezone: 'auto',
+      forecast_days: '2'
+    });
+    const data = await fetchJson(`https://api.open-meteo.com/v1/forecast?${params}`);
+    const current = data.current;
+    if (!current) throw new Error('Météo indisponible');
+    const location = place.name === 'ta position' ? 'À ta position' : `À ${place.name}`;
+    let text = `${location}, il fait ${Math.round(current.temperature_2m)} degrés, ${weatherLabel(current.weather_code)}. Ressenti ${Math.round(current.apparent_temperature)} degrés.`;
+    const daily = data.daily || {};
+    const maximum = daily.temperature_2m_max && daily.temperature_2m_max[1];
+    const minimum = daily.temperature_2m_min && daily.temperature_2m_min[1];
+    if (maximum != null && minimum != null) text += ` Demain : ${Math.round(maximum)} degrés maximum, ${Math.round(minimum)} minimum.`;
+    return {text};
+  }
+
+  function routeAnswer(question, q) {
+    const routeQuestion = question.replace(/\b(a pied|à pied|en voiture|en velo|en vélo|en bus|en train|en metro|en métro|en transports? en commun)\b/gi, ' ');
+    const match = routeQuestion.match(/(?:itin[ée]raire|trajet|comment aller|chemin|route)\s+(?:de\s+)?(.+?)\s+(?:à|a|vers|jusqu[’']?au|jusqu[’']?aux)\s+(.+)$/i);
+    let origin = '';
+    let destination = '';
+    if (match) {
+      origin = clean(match[1]);
+      destination = clean(match[2]);
+    } else {
+      const destinationMatch = routeQuestion.match(/(?:itin[ée]raire|trajet|comment aller|chemin|route|vers)\s+(?:vers\s+)?(.+)$/i);
+      if (destinationMatch) destination = clean(destinationMatch[1]);
+    }
+    const placeText = value => clean(value).replace(/^(à|a|vers)\s+/i, '').replace(/[.?!]+$/, '').trim();
+    origin = placeText(origin);
+    destination = placeText(destination);
+    if (!destination) return {text: 'Dis-moi par exemple « itinéraire de Paris à Lyon » ou « itinéraire vers la gare ».'};
+    const travelMode = /\b(a pied|marche)\b/.test(q) ? 'walking' : /\b(velo|bicyclette)\b/.test(q) ? 'bicycling' : /\b(transports? en commun|bus|train|metro)\b/.test(q) ? 'transit' : 'driving';
+    const params = new URLSearchParams({api: '1', destination, travelmode: travelMode});
+    if (origin) params.set('origin', origin);
+    return {
+      text: origin ? `Je prépare l’itinéraire de ${origin} à ${destination}.` : `Je prépare l’itinéraire vers ${destination} depuis ta position.`,
+      action: {label: 'Ouvrir dans Google Maps', url: `https://www.google.com/maps/dir/?${params}`}
+    };
+  }
+
+  function shortExcerpt(text) {
+    const value = clean(text);
+    const sentences = value.match(/[^.!?]+[.!?]+/g) || [value];
+    return sentences.slice(0, 2).join(' ').trim();
+  }
+
+  async function wikipediaAnswer(question) {
+    const params = new URLSearchParams({
+      action: 'query',
+      generator: 'search',
+      gsrsearch: question,
+      gsrlimit: '1',
+      prop: 'extracts',
+      exintro: '1',
+      explaintext: '1',
+      format: 'json',
+      origin: '*'
+    });
+    const data = await fetchJson(`https://fr.wikipedia.org/w/api.php?${params}`);
+    const pages = data.query && data.query.pages;
+    const page = pages ? Object.values(pages)[0] : null;
+    if (!page || !page.extract || !page.title) return null;
+    return {
+      text: `D’après Wikipedia : ${shortExcerpt(page.extract)}`,
+      action: {label: 'Lire la page Wikipedia', url: `https://fr.wikipedia.org/wiki/${encodeURIComponent(page.title.replace(/ /g, '_'))}`}
+    };
+  }
+
+  async function getAnswer(question) {
     const q = normalize(question);
     const now = new Date();
 
     if (/\b(aide|que sais tu faire|commandes)\b/.test(q)) {
-      return {text: 'Je peux chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et donner l’heure ou la date. Dis-moi ce que tu veux faire.'};
+      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, préparer WhatsApp, un e-mail ou un rendez-vous, et répondre à des questions avec Wikipedia. Dis-moi ce que tu veux faire.'};
     }
     if (/\b(bonjour|salut|coucou|hey)\b/.test(q) && q.length < 40) {
       return {text: 'Bonjour ! Je suis Jarvis. Que veux-tu faire ?'};
@@ -140,6 +265,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     if (/\b(quelle date|nous sommes nous)\b/.test(q)) {
       return {text: `Nous sommes le ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(now)}.`};
     }
+    if (q.includes('meteo') || q.includes('temperature')) {
+      return weatherAnswer(question);
+    }
+    if (q.includes('itineraire') || q.includes('trajet') || q.includes('comment aller') || q.includes('navigation')) {
+      return routeAnswer(question, q);
+    }
     if (q.includes('youtube') || /\b(video|videos|musique video)\b/.test(q)) {
       const query = queryAfter(question, /(youtube|vid[ée]os?)/gi);
       return {text: 'Je prépare une recherche YouTube.', action: {label: 'Ouvrir YouTube', url: `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`}};
@@ -148,8 +279,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       const query = queryAfter(question, /spotify/gi);
       return {text: 'Je prépare une recherche Spotify.', action: {label: 'Ouvrir Spotify', url: `https://open.spotify.com/search/${encodeURIComponent(query)}`}};
     }
-    if (q.includes('maps') || q.includes('carte') || q.includes('itineraire') || q.includes('localise')) {
-      const query = queryAfter(question, /(maps|cartes?|itin[ée]raire|localise)/gi);
+    if (q.includes('maps') || q.includes('carte') || q.includes('localise')) {
+      const query = queryAfter(question, /(maps|cartes?|localise)/gi);
       return {text: 'Je prépare une recherche Maps.', action: {label: 'Ouvrir Maps', url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`}};
     }
     if (q.includes('whatsapp')) {
@@ -173,10 +304,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       return {text: `Je peux chercher « ${query} » sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(query)}`}};
     }
 
-    return {text: `Je fonctionne en mode local gratuit et je ne peux pas répondre à « ${question} » avec une IA distante. Je peux toutefois le rechercher sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(question)}`}};
+    const answer = await wikipediaAnswer(question);
+    if (answer) return answer;
+    return {text: `Je n’ai pas trouvé de réponse claire pour « ${question} ». Je peux chercher sur le web.`, action: {label: 'Rechercher sur Google', url: `https://www.google.com/search?q=${encodeURIComponent(question)}`}};
   }
 
-  function ask(question) {
+  async function ask(question) {
     const text = clean(question);
     if (!text || busy) return;
     busy = true;
@@ -190,13 +323,13 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     status.textContent = 'Jarvis réfléchit…';
 
     try {
-      const result = localAnswer(text);
+      const result = await getAnswer(text);
       answerElement.textContent = result.text;
       if (result.action) showAction(result.action.label, result.action.url);
-      status.textContent = 'Réponse locale, sans clé API.';
+      status.textContent = 'Réponse gratuite, sans clé API.';
       speak(result.text);
     } catch (error) {
-      answerElement.textContent = 'Jarvis a rencontré une erreur. Réessaie.';
+      answerElement.textContent = 'Je n’ai pas pu contacter le service. Vérifie ta connexion et réessaie.';
       status.textContent = 'Une erreur est survenue.';
       mode = 'idle';
     } finally {
