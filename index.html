@@ -55,7 +55,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 10</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 11</p>
 </header>
 <button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
 <div id="menuBackdrop" hidden></div>
@@ -282,14 +282,16 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 
   async function mapAnswer() {
     const position = await currentPosition();
-    if (position) {
-      const {latitude, longitude} = position.coords;
-      return {
-        text: 'Je prépare la carte interactive autour de ta position.',
-        action: {label: 'Ouvrir la carte interactive', url: `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
-      };
-    }
-    return {text: 'Je prépare la carte interactive.', action: {label: 'Ouvrir Google Maps', url: 'https://www.google.com/maps'}};
+    const latitude = position ? position.coords.latitude : 48.8566;
+    const longitude = position ? position.coords.longitude : 2.3522;
+    const delta = 0.01;
+    const bbox = `${longitude - delta},${latitude - delta},${longitude + delta},${latitude + delta}`;
+    const marker = `${latitude},${longitude}`;
+    const mapUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(bbox)}&layer=mapnik&marker=${encodeURIComponent(marker)}`;
+    return {
+      text: position ? 'Carte interactive autour de ta position.' : 'Carte interactive de Paris. Autorise la localisation pour centrer sur ta position.',
+      mapUrl
+    };
   }
 
   function weatherCity(question) {
@@ -428,7 +430,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     return {text: groqApiKey ? 'Groq est indisponible. Réessaie.' : 'La clé Groq est obligatoire pour utiliser Jarvis.'};
   }
 
-  async function ask(question) {
+  async function ask(question, showQuestion = true) {
     const text = clean(question);
     if (!text || busy || !groqApiKey) {
       if (!groqApiKey) groqStatus.textContent = 'La clé Groq est obligatoire pour utiliser Jarvis.';
@@ -440,13 +442,21 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.disabled = true;
     mic.disabled = true;
     byId('send').disabled = true;
-    show(text, 'user');
+    if (showQuestion) show(text, 'user');
     const answerElement = show('…');
-    status.textContent = 'Jarvis réfléchit…';
+    status.textContent = showQuestion ? 'Jarvis réfléchit…' : 'Jarvis agit…';
 
     try {
       const result = await getAnswer(text);
       answerElement.textContent = result.text;
+      if (result.mapUrl) {
+        const frame = document.createElement('iframe');
+        frame.src = result.mapUrl;
+        frame.title = 'Carte interactive';
+        frame.loading = 'lazy';
+        frame.style.cssText = 'width:100%;height:320px;border:0;border-radius:12px';
+        answerElement.append(frame);
+      }
       if (result.action) showAction(result.action.label, result.action.url);
       status.textContent = 'Réponse reçue.';
       speak(result.text);
@@ -467,10 +477,10 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     input.value = '';
   });
 
-  byId('quickWeather').addEventListener('click', () => { setSommaireOpen(false); ask('météo'); });
-  byId('quickToday').addEventListener('click', () => { setSommaireOpen(false); ask('informations du jour'); });
-  byId('quickMap').addEventListener('click', () => { setSommaireOpen(false); ask('carte interactive'); });
-  byId('quickDate').addEventListener('click', () => { setSommaireOpen(false); ask('quelle date'); });
+  byId('quickWeather').addEventListener('click', () => { setSommaireOpen(false); ask('météo', false); });
+  byId('quickToday').addEventListener('click', () => { setSommaireOpen(false); ask('informations du jour', false); });
+  byId('quickMap').addEventListener('click', () => { setSommaireOpen(false); ask('carte interactive', false); });
+  byId('quickDate').addEventListener('click', () => { setSommaireOpen(false); ask('quelle date', false); });
 
   menuToggle.addEventListener('click', () => setSommaireOpen(true));
   menuClose.addEventListener('click', () => setSommaireOpen(false));
