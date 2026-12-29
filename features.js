@@ -36,18 +36,6 @@
   };
   let coreTheme = storageGet('jarvis_core_theme', 'orange');
   if (!coreThemes[coreTheme]) coreTheme = 'orange';
-  const defaultFlashcards = [
-    {question: 'Quelle est la capitale de la France ?', answer: 'Paris'},
-    {question: 'Combien de jours dans une semaine ?', answer: '7'},
-    {question: 'Que signifie « bonjour » en anglais ?', answer: 'Hello'},
-    {question: 'Quelle planète est la plus proche du Soleil ?', answer: 'Mercure'}
-  ];
-  let flashcards = storageGet('jarvis_flashcards', defaultFlashcards);
-  if (!Array.isArray(flashcards) || !flashcards.length) flashcards = defaultFlashcards;
-  let flashcardIndex = 0;
-  let flashcardFlipped = false;
-  let notes = storageGet('jarvis_notes', []);
-  if (!Array.isArray(notes)) notes = [];
   let voiceCommands = storageGet('jarvis_voice_commands', []);
   if (!Array.isArray(voiceCommands)) voiceCommands = [];
   let countdownTimer = null;
@@ -77,58 +65,6 @@
     stopCamera();
   }
 
-  function renderFlashcards(content) {
-    content.replaceChildren();
-    content.append(make('p', '', 'Touche la carte pour voir la réponse.'));
-    const card = make('div', 'feature-card flashcard');
-    const renderCard = () => {
-      card.replaceChildren();
-      const current = flashcards[flashcardIndex];
-      card.append(make('div', '', flashcardFlipped ? current.answer : current.question));
-      card.append(make('small', '', `${flashcardIndex + 1} / ${flashcards.length} · ${flashcardFlipped ? 'Réponse' : 'Question'}`));
-    };
-    renderCard();
-    card.addEventListener('click', () => {
-      flashcardFlipped = !flashcardFlipped;
-      renderCard();
-    });
-    content.append(card);
-    const actions = make('div', 'feature-actions');
-    actions.append(makeButton('Précédent', () => {
-      flashcardIndex = (flashcardIndex - 1 + flashcards.length) % flashcards.length;
-      flashcardFlipped = false;
-      renderCard();
-    }));
-    actions.append(makeButton('Suivant', () => {
-      flashcardIndex = (flashcardIndex + 1) % flashcards.length;
-      flashcardFlipped = false;
-      renderCard();
-    }));
-    content.append(actions);
-    const form = make('div', 'feature-form');
-    const questionInput = make('input');
-    questionInput.placeholder = 'Ta question';
-    questionInput.setAttribute('aria-label', 'Ta question de flashcard');
-    const answerInput = make('input');
-    answerInput.placeholder = 'Ta réponse';
-    answerInput.setAttribute('aria-label', 'Ta réponse de flashcard');
-    form.append(questionInput);
-    form.append(answerInput);
-    form.append(makeButton('Ajouter une carte', () => {
-      const question = questionInput.value.trim();
-      const answer = answerInput.value.trim();
-      if (!question || !answer) return;
-      flashcards.push({question, answer});
-      storageSet('jarvis_flashcards', flashcards);
-      questionInput.value = '';
-      answerInput.value = '';
-      flashcardIndex = flashcards.length - 1;
-      flashcardFlipped = false;
-      renderCard();
-    }));
-    content.append(form);
-  }
-
   function renderThemes(content, context) {
     content.replaceChildren();
     content.append(make('p', '', 'Choisis la couleur du noyau 3D.'));
@@ -146,45 +82,10 @@
     content.append(grid);
   }
 
-  function renderNotes(content) {
-    content.replaceChildren();
-    content.append(make('p', '', 'Les notes et la date fonctionnent sans connexion.'));
-    const form = make('div', 'feature-form');
-    const input = make('input');
-    input.placeholder = 'Ta note';
-    input.setAttribute('aria-label', 'Ta note');
-    form.append(input);
-    form.append(makeButton('Ajouter la note', () => {
-      const text = input.value.trim();
-      if (!text) return;
-      notes.push({id: Date.now(), text});
-      storageSet('jarvis_notes', notes);
-      input.value = '';
-      renderNotes(content);
-    }));
-    content.append(form);
-    const list = make('div');
-    for (const note of notes) {
-      const item = make('div', 'feature-card note-item');
-      item.append(make('span', '', note.text));
-      item.append(makeButton('Supprimer', () => {
-        notes = notes.filter(entry => entry.id !== note.id);
-        storageSet('jarvis_notes', notes);
-        renderNotes(content);
-      }));
-      list.append(item);
-    }
-    if (!notes.length) list.append(make('p', '', 'Aucune note pour le moment.'));
-    content.append(list);
-  }
-
   const voiceActions = [
     ['weather', 'Météo'],
     ['today', 'Actualités du jour'],
     ['map', 'Carte'],
-    ['date', 'Date'],
-    ['flashcards', 'Flashcards'],
-    ['notes', 'Notes'],
     ['games', 'Jeux'],
     ['countdown', 'Compte à rebours'],
     ['images', 'Images'],
@@ -192,6 +93,7 @@
     ['news', 'Actualités par catégorie'],
     ['search', 'Recherche Google']
   ];
+  voiceCommands = voiceCommands.filter(command => voiceActions.some(([action]) => action === command.action));
 
   function renderVoiceCommands(content) {
     content.replaceChildren();
@@ -778,9 +680,7 @@
   async function open(type, context) {
     stopTimers();
     if (type === 'camera') return renderCamera(context.content);
-    if (type === 'flashcards') return renderFlashcards(context.content);
     if (type === 'themes') return renderThemes(context.content, context);
-    if (type === 'notes') return renderNotes(context.content);
     if (type === 'voice') return renderVoiceCommands(context.content);
     if (type === 'news') return renderNews(context.content, context, context.category || 'france');
     if (type === 'games') return renderGames(context.content);
