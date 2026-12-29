@@ -69,8 +69,6 @@ textarea{min-height:120px;resize:vertical}
 .feature-actions{display:flex;gap:8px;flex-wrap:wrap}
 .feature-actions button{flex:1;min-width:120px}
 .feature-card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;margin:12px 0}
-.flashcard{min-height:140px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer}
-.flashcard small{display:block;margin-top:8px;color:var(--dim)}
 .theme-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .theme-grid button[aria-pressed="true"],.news-categories button[aria-pressed="true"]{background:var(--acc);color:var(--bg)}
 .memory-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -96,7 +94,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 27</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 28</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -116,10 +114,7 @@ textarea{min-height:120px;resize:vertical}
 <button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
 <button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
 <button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
-<button id="quickDate" type="button"><span aria-hidden="true">📅</span> « Date »</button>
-<button id="quickFlashcards" type="button"><span aria-hidden="true">📚</span> « Flashcards »</button>
 <button id="quickThemes" type="button"><span aria-hidden="true">🎨</span> « Thèmes du noyau »</button>
-<button id="quickNotes" type="button"><span aria-hidden="true">📝</span> « Notes hors ligne »</button>
 <button id="quickVoice" type="button"><span aria-hidden="true">🔔</span> « Commandes vocales »</button>
 <button id="quickNews" type="button"><span aria-hidden="true">📰</span> « Actualités par catégorie »</button>
 <button id="quickGames" type="button"><span aria-hidden="true">🎮</span> « Mini-jeux »</button>
@@ -194,7 +189,7 @@ textarea{min-height:120px;resize:vertical}
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
-  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickDate', 'quickFlashcards', 'quickThemes', 'quickNotes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
+  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
   const sommaire = byId('sommaire');
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
@@ -624,11 +619,11 @@ textarea{min-height:120px;resize:vertical}
     homeView.hidden = true;
     pageView.hidden = false;
     pageContent.replaceChildren();
-    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', date: 'Date', flashcards: 'Flashcards', themes: 'Thèmes du noyau', notes: 'Notes hors ligne', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
     pageTitle.textContent = titles[type] || 'Jarvis';
     pageContent.textContent = 'Chargement…';
     try {
-      if (['flashcards', 'themes', 'notes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
+      if (['themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
         await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
       } else if (type === 'map') {
         const result = await mapAnswer();
@@ -665,8 +660,6 @@ textarea{min-height:120px;resize:vertical}
           article.append(meta);
           pageContent.append(article);
         }
-      } else if (type === 'date') {
-        pageContent.textContent = `Nous sommes le ${new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date())}.`;
       }
     } catch (error) {
       pageContent.textContent = 'Une erreur est survenue. Réessaie.';
@@ -723,10 +716,7 @@ textarea{min-height:120px;resize:vertical}
   byId('quickWeather').addEventListener('click', () => openPage('weather'));
   byId('quickToday').addEventListener('click', () => openPage('today'));
   byId('quickMap').addEventListener('click', () => openPage('map'));
-  byId('quickDate').addEventListener('click', () => openPage('date'));
-  byId('quickFlashcards').addEventListener('click', () => openPage('flashcards'));
   byId('quickThemes').addEventListener('click', () => openPage('themes'));
-  byId('quickNotes').addEventListener('click', () => openPage('notes'));
   byId('quickVoice').addEventListener('click', () => openPage('voice'));
   byId('quickNews').addEventListener('click', () => openPage('news'));
   byId('quickGames').addEventListener('click', () => openPage('games'));
