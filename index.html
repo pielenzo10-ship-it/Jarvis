@@ -30,6 +30,8 @@ button{cursor:pointer;touch-action:manipulation}
 button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #send{background:var(--acc);color:var(--bg);font-weight:700}
 #mic{background:var(--acc);color:var(--bg);font-weight:700;width:100%;max-width:520px;flex:0 0 auto}
+#wakeButton{width:100%;max-width:520px;flex:0 0 auto;background:var(--panel);color:var(--acc);border-color:var(--acc);font-weight:700}
+#wakeButton[aria-pressed="true"]{background:var(--acc);color:var(--bg)}
 .action{display:block;width:100%;max-width:520px;text-align:center;text-decoration:none;color:var(--acc);border:1px solid var(--acc);border-radius:999px;padding:12px 16px;min-height:48px;background:var(--panel)}
 .hint{color:var(--dim);font-size:.78rem;text-align:center;max-width:520px;margin:0}
 #apiSettings{width:100%;max-width:520px;color:var(--dim);font-size:.9rem}
@@ -66,7 +68,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 15</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 16</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -77,13 +79,14 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <button id="saveGroqKey" type="button">Activer</button>
 <p id="groqStatus">Saisis ta clé Groq pour débloquer Jarvis. Elle sera enregistrée dans ce navigateur.</p>
 </details>
+<button id="wakeButton" type="button" aria-pressed="false" hidden>Écoute « Jarvis »</button>
 <button id="mic" type="button" hidden>Parler</button>
 <form id="question">
 <input id="q" name="question" placeholder="Écris ta question…" autocomplete="off" enterkeyhint="send" aria-label="Ta question">
 <button id="send" type="submit">Envoyer</button>
 </form>
 <a id="action" class="action" href="#" target="_blank" rel="noopener" hidden></a>
-<p class="hint">Clé Groq obligatoire · Météo : Open-Meteo · Itinéraires : Google Maps.</p>
+<p class="hint">Clé Groq obligatoire · Dis « Jarvis » puis ta question · Météo et itinéraires disponibles.</p>
 </div>
 <button id="menuToggle" type="button" aria-label="Ouvrir le sommaire" aria-expanded="false">☰</button>
 <div id="menuBackdrop" hidden></div>
@@ -110,6 +113,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   const status = byId('st');
   const input = byId('q');
   const mic = byId('mic');
+  const wakeButton = byId('wakeButton');
   const action = byId('action');
   const canvas = byId('orb');
   const context = canvas.getContext('2d');
@@ -149,6 +153,10 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   let listening = false;
   let finalTranscript = '';
   let recognition = null;
+  let wakeRecognition = null;
+  let wakeMode = false;
+  let wakeActive = false;
+  let waitingForQuestion = false;
   let groqApiKey = '';
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
@@ -181,11 +189,69 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     enabled = enabled && !systemsPaused;
     input.disabled = !enabled;
     mic.disabled = !enabled || mic.hidden;
+    wakeButton.disabled = !enabled || wakeButton.hidden;
     byId('send').disabled = !enabled;
     menuToggle.disabled = !enabled;
     shutdownButton.disabled = !enabled;
     quickButtons.forEach(button => { button.disabled = !enabled; });
-    if (!enabled) setSommaireOpen(false);
+    if (!enabled) {
+      setSommaireOpen(false);
+      if (wakeMode) setWakeMode(false);
+    }
+  }
+
+  function startWakeRecognition() {
+    if (!wakeRecognition || !wakeMode || wakeActive || busy || systemsPaused) return;
+    try {
+      wakeRecognition.start();
+      wakeActive = true;
+    } catch (error) {
+      wakeActive = false;
+    }
+  }
+
+  function stopWakeRecognition() {
+    if (wakeRecognition && wakeActive) {
+      try { wakeRecognition.stop(); } catch (error) { wakeActive = false; }
+    }
+    wakeActive = false;
+  }
+
+  function setWakeMode(enabled) {
+    if (enabled && !groqApiKey) return;
+    wakeMode = enabled;
+    waitingForQuestion = false;
+    wakeButton.setAttribute('aria-pressed', String(enabled));
+    wakeButton.textContent = enabled ? 'Arrêter l’écoute Jarvis' : 'Écoute « Jarvis »';
+    if (enabled) {
+      if (listening && recognition) {
+        try { recognition.stop(); } catch (error) { listening = false; }
+      }
+      status.textContent = 'Jarvis écoute : dis « Jarvis ».';
+      startWakeRecognition();
+    } else {
+      stopWakeRecognition();
+      if (!systemsPaused) status.textContent = groqApiKey ? 'Appuie sur Parler, dis « Jarvis » ou écris ta question.' : 'La clé Groq est obligatoire pour utiliser Jarvis.';
+    }
+  }
+
+  function handleWakeTranscript(text) {
+    if (busy || systemsPaused) return;
+    if (!waitingForQuestion) {
+      if (/\bjarvis\b/.test(normalize(text))) {
+        waitingForQuestion = true;
+        status.textContent = 'Quelle est ta question ?';
+      }
+      return;
+    }
+    const question = clean(text.replace(/^\s*jarvis\b/i, ''));
+    if (!question) {
+      status.textContent = 'Quelle est ta question ?';
+      return;
+    }
+    waitingForQuestion = false;
+    ask(question);
+    stopWakeRecognition();
   }
 
   function startShutdown() {
@@ -665,6 +731,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     } finally {
       busy = false;
       setJarvisEnabled(Boolean(groqApiKey));
+      if (wakeMode) startWakeRecognition();
       if (groqApiKey) input.focus({preventScroll: true});
     }
   }
@@ -689,6 +756,7 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
   menuClose.addEventListener('click', () => setSommaireOpen(false));
   menuBackdrop.addEventListener('click', () => setSommaireOpen(false));
   shutdownButton.addEventListener('click', startShutdown);
+  wakeButton.addEventListener('click', () => setWakeMode(!wakeMode));
 
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
@@ -740,14 +808,45 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
       if (transcript) ask(transcript);
       else if (!busy) status.textContent = 'Aucune parole détectée. Réessaie ou écris.';
     };
+    wakeRecognition = new Recognition();
+    wakeRecognition.lang = 'fr-FR';
+    wakeRecognition.interimResults = true;
+    wakeRecognition.continuous = true;
+    wakeRecognition.onstart = () => {
+      wakeActive = true;
+      if (wakeMode && !waitingForQuestion) status.textContent = 'Jarvis écoute : dis « Jarvis ».';
+    };
+    wakeRecognition.onresult = event => {
+      let interim = '';
+      for (let index = event.resultIndex; index < event.results.length; index += 1) {
+        const transcript = event.results[index][0].transcript;
+        if (event.results[index].isFinal) handleWakeTranscript(clean(transcript));
+        else interim += transcript;
+      }
+      if (!waitingForQuestion && !busy && interim) status.textContent = `J’entends : ${clean(interim)}`;
+    };
+    wakeRecognition.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setWakeMode(false);
+        status.textContent = 'Autorise le micro pour utiliser l’écoute Jarvis.';
+      } else if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        status.textContent = 'Écoute Jarvis indisponible.';
+      }
+    };
+    wakeRecognition.onend = () => {
+      wakeActive = false;
+      if (wakeMode && !busy && !systemsPaused) startWakeRecognition();
+    };
     mic.hidden = false;
-    status.textContent = 'Appuie sur Parler ou écris ta question.';
+    wakeButton.hidden = false;
+    status.textContent = 'Appuie sur Parler, dis « Jarvis » ou écris ta question.';
   } else {
     status.textContent = 'Micro non disponible sur ce navigateur. Écris ta question.';
   }
 
   mic.addEventListener('click', () => {
     if (!recognition) return;
+    if (wakeMode) setWakeMode(false);
     if (listening) {
       recognition.stop();
       return;
