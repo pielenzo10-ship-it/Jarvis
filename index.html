@@ -47,8 +47,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #menuToggle{position:fixed;left:8px;top:max(12px,env(safe-area-inset-top));z-index:30;width:44px;height:44px;padding:0;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:1.2rem}
 #menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
 #sommaire{position:fixed;left:0;top:0;bottom:0;width:min(85vw,300px);background:var(--panel);border-right:1px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg)}
-.sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:var(--acc);color:var(--bg);padding:12px;border-radius:12px}
-#menuClose{width:40px;height:40px;padding:0;font-size:1.4rem;background:var(--bg);color:var(--acc);border-color:var(--acc)}
+.sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:var(--acc);color:var(--bg);padding:12px 4px 12px 12px;border-radius:12px}
+#menuClose{width:52px;height:52px;padding:0;font-size:1.8rem;margin-left:auto;background:var(--bg);color:var(--acc);border-color:var(--acc)}
 .sommaire-links{display:flex;flex-direction:column;gap:8px}
 #sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;text-align:left;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:.9rem}
 #pageView{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:16px}
@@ -91,7 +91,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 20</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 21</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
