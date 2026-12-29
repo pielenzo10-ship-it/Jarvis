@@ -34,6 +34,8 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 #apiSettings label{display:block;margin:8px 0 4px}
 #groqKey{width:100%;margin-bottom:8px}
 #groqStatus{margin:8px 0 0;font-size:.8rem}
+#sommaire{display:flex;flex-wrap:wrap;gap:8px;width:100%;max-width:520px;justify-content:center}
+#sommaire button{flex:1 1 45%;min-width:140px;background:var(--panel);color:var(--acc);border-color:var(--acc);font-size:.9rem}
 [hidden]{display:none!important}
 @media (min-width:600px){canvas{width:300px}body{padding-top:max(20px,env(safe-area-inset-top))}}
 @media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
@@ -44,6 +46,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Bonjour, je suis Jarvis.</h1>
 </header>
+<nav id="sommaire" aria-label="Sommaire">
+<button id="quickWeather" type="button">« Météo »</button>
+<button id="quickToday" type="button">« Informations d’aujourd’hui »</button>
+<button id="quickMap" type="button">« Carte interactive »</button>
+<button id="quickDate" type="button">« Date »</button>
+</nav>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Version gratuite, sans clé obligatoire.</div>
 <details id="apiSettings">
@@ -195,6 +203,18 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     });
   }
 
+  async function mapAnswer() {
+    const position = await currentPosition();
+    if (position) {
+      const {latitude, longitude} = position.coords;
+      return {
+        text: 'Je prépare la carte interactive autour de ta position.',
+        action: {label: 'Ouvrir la carte interactive', url: `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`}
+      };
+    }
+    return {text: 'Je prépare la carte interactive.', action: {label: 'Ouvrir Google Maps', url: 'https://www.google.com/maps'}};
+  }
+
   function weatherCity(question) {
     const match = question.match(/(?:m[ée]t[ée]o|temp[ée]rature)(?:\s+(?:à|a|de|pour|en))?\s+(.+)$/i);
     if (!match) return '';
@@ -310,6 +330,12 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     if (q.includes('meteo') || q.includes('temperature')) {
       return weatherAnswer(question);
     }
+    if (q.includes('actualites') || q.includes('informations du jour') || q.includes('informations d’aujourd') || q.includes("informations d'aujourd")) {
+      return {text: 'Je prépare les actualités du jour.', action: {label: 'Ouvrir les actualités', url: 'https://news.google.com/search?q=actualit%C3%A9s%20du%20jour&hl=fr&gl=FR&ceid=FR:fr'}};
+    }
+    if (q.includes('carte interactive')) {
+      return mapAnswer();
+    }
     if (q.includes('itineraire') || q.includes('trajet') || q.includes('comment aller') || q.includes('navigation')) {
       return routeAnswer(question, q);
     }
@@ -392,6 +418,11 @@ button:disabled,input:disabled{opacity:.5;cursor:not-allowed}
     ask(input.value);
     input.value = '';
   });
+
+  byId('quickWeather').addEventListener('click', () => ask('météo'));
+  byId('quickToday').addEventListener('click', () => ask('informations du jour'));
+  byId('quickMap').addEventListener('click', () => ask('carte interactive'));
+  byId('quickDate').addEventListener('click', () => ask('quelle date'));
 
   byId('saveGroqKey').addEventListener('click', () => {
     groqApiKey = groqKeyInput.value.trim();
