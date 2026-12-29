@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: jarvis
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: jarvis/.python-version
+      - uses: astral-sh/setup-uv@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install dependencies
+        run: bun run install-all
+      - name: Check project
+        run: bun run check
+      - name: Test web
+        working-directory: jarvis/apps/web
+        run: bun test --preload ./src/test/setup.js
+      - name: Typecheck API
+        run: bash tools/uv.sh run --all-packages ty check --project apps/api apps/api/src
+      - name: Test chat and agent
+        run: bash tools/uv.sh run --all-packages pytest apps/api/tests/test_chat.py apps/api/tests/test_routes.py apps/agent/tests
