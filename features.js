@@ -38,6 +38,8 @@
   if (!coreThemes[coreTheme]) coreTheme = 'orange';
   let voiceCommands = storageGet('jarvis_voice_commands', []);
   if (!Array.isArray(voiceCommands)) voiceCommands = [];
+  let localMessages = storageGet('jarvis_messages', []);
+  if (!Array.isArray(localMessages)) localMessages = [];
   let countdownTimer = null;
   let memoryTimer = null;
   let cameraStream = null;
@@ -82,10 +84,106 @@
     content.append(grid);
   }
 
+  function renderMessages(content) {
+    content.replaceChildren();
+    content.append(make('p', '', 'Écris un message, enregistre-le dans Jarvis ou prépare-le dans SMS, WhatsApp ou e-mail. Jarvis ne l’envoie pas automatiquement.'));
+    const messageInput = make('textarea');
+    messageInput.placeholder = 'Ton message';
+    messageInput.setAttribute('aria-label', 'Message à envoyer');
+    content.append(messageInput);
+    const status = make('p', '', 'Les messages enregistrés restent sur cet appareil.');
+    const refreshLinks = [];
+    const channels = [
+      {
+        label: 'SMS',
+        placeholder: 'Numéro de téléphone (facultatif)',
+        type: 'tel',
+        url: (recipient, text) => `sms:${recipient.replace(/[^\d+]/g, '')}?body=${encodeURIComponent(text)}`
+      },
+      {
+        label: 'WhatsApp',
+        placeholder: 'Numéro international (facultatif)',
+        type: 'tel',
+        url: (recipient, text) => {
+          const phone = recipient.replace(/\D/g, '');
+          return `https://wa.me/${phone ? `${phone}/` : ''}?text=${encodeURIComponent(text)}`;
+        }
+      },
+      {
+        label: 'E-mail',
+        placeholder: 'Adresse e-mail (facultative)',
+        type: 'email',
+        url: (recipient, text) => `mailto:${encodeURIComponent(recipient)}?subject=${encodeURIComponent('Message de Jarvis')}&body=${encodeURIComponent(text)}`
+      }
+    ];
+    for (const channel of channels) {
+      const card = make('div', 'feature-card');
+      card.append(make('h3', '', channel.label));
+      const recipient = make('input');
+      recipient.type = channel.type;
+      recipient.placeholder = channel.placeholder;
+      recipient.setAttribute('aria-label', `${channel.label} : destinataire`);
+      const link = make('a', 'action', `Préparer ${channel.label}`);
+      link.rel = 'noopener';
+      if (channel.label === 'WhatsApp') link.target = '_blank';
+      const updateLink = () => {
+        link.href = channel.url(recipient.value.trim(), messageInput.value.trim());
+      };
+      refreshLinks.push(updateLink);
+      messageInput.addEventListener('input', updateLink);
+      recipient.addEventListener('input', updateLink);
+      link.addEventListener('click', event => {
+        if (!messageInput.value.trim()) {
+          event.preventDefault();
+          status.textContent = 'Écris d’abord un message.';
+          messageInput.focus();
+        }
+      });
+      updateLink();
+      card.append(recipient);
+      card.append(link);
+      content.append(card);
+    }
+    const localActions = make('div', 'feature-actions');
+    localActions.append(makeButton('Enregistrer dans Jarvis', () => {
+      const text = messageInput.value.trim();
+      if (!text) {
+        status.textContent = 'Écris d’abord un message.';
+        return;
+      }
+      localMessages.push({id: Date.now(), text});
+      storageSet('jarvis_messages', localMessages);
+      renderMessages(content);
+    }));
+    content.append(localActions);
+    content.append(status);
+    const list = make('div');
+    for (const message of localMessages) {
+      const item = make('div', 'feature-card');
+      item.append(make('p', '', message.text));
+      const actions = make('div', 'feature-actions');
+      actions.append(makeButton('Utiliser', () => {
+        messageInput.value = message.text;
+        for (const refresh of refreshLinks) refresh();
+        messageInput.focus();
+      }));
+      actions.append(makeButton('Supprimer', () => {
+        localMessages = localMessages.filter(entry => entry.id !== message.id);
+        storageSet('jarvis_messages', localMessages);
+        renderMessages(content);
+      }));
+      item.append(actions);
+      list.append(item);
+    }
+    if (!localMessages.length) list.append(make('p', '', 'Aucun message enregistré dans Jarvis.'));
+    content.append(list);
+  }
+
   const voiceActions = [
     ['weather', 'Météo'],
     ['today', 'Actualités du jour'],
     ['map', 'Carte'],
+    ['messages', 'Messages'],
     ['games', 'Jeux'],
     ['countdown', 'Compte à rebours'],
     ['images', 'Images'],
@@ -680,6 +778,7 @@
   async function open(type, context) {
     stopTimers();
     if (type === 'camera') return renderCamera(context.content);
+    if (type === 'messages') return renderMessages(context.content);
     if (type === 'themes') return renderThemes(context.content, context);
     if (type === 'voice') return renderVoiceCommands(context.content);
     if (type === 'news') return renderNews(context.content, context, context.category || 'france');
