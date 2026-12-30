@@ -79,6 +79,7 @@ textarea{min-height:120px;resize:vertical}
 .camera-stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:16px;overflow:hidden;border:1px solid rgba(111,211,255,.35)}
 .camera-stage video,.camera-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camera-stage canvas{pointer-events:none}
+.headset-stage{background:radial-gradient(circle at 50% 45%,rgba(80,210,255,.16),#02070d 70%)}
 .note-item{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .news-categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .news-categories button{min-height:44px;padding:8px 12px}
@@ -94,7 +95,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 31</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 32</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -123,6 +124,7 @@ textarea{min-height:120px;resize:vertical}
 <button id="quickImages" type="button"><span aria-hidden="true">🔍</span> « Recherche d’images »</button>
 <button id="quickSummarize" type="button"><span aria-hidden="true">📄</span> « Résumé de texte »</button>
 <button id="quickCamera" type="button"><span aria-hidden="true">🎥</span> « Caméra 3D »</button>
+<button id="quickHeadset" type="button"><span aria-hidden="true">🎧</span> « Casque 3D »</button>
 </div>
 <details id="apiSettings">
 <summary>Clé API Groq (obligatoire)</summary>
@@ -190,7 +192,7 @@ textarea{min-height:120px;resize:vertical}
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
-  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
+  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset'].map(byId);
   const sommaire = byId('sommaire');
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
@@ -623,12 +625,12 @@ textarea{min-height:120px;resize:vertical}
     homeView.hidden = true;
     pageView.hidden = false;
     pageContent.replaceChildren();
-    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D', headset: 'Casque 3D'};
     pageTitle.textContent = titles[type] || 'Jarvis';
     pageContent.textContent = 'Chargement…';
     try {
-      if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
-        await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
+      if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera', 'headset'].includes(type)) {
+        await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, reducedMotion, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
       } else if (type === 'map') {
         const result = await mapAnswer();
         pageContent.replaceChildren();
@@ -729,6 +731,7 @@ textarea{min-height:120px;resize:vertical}
   byId('quickImages').addEventListener('click', () => openPage('images'));
   byId('quickSummarize').addEventListener('click', () => openPage('summarize'));
   byId('quickCamera').addEventListener('click', () => openPage('camera'));
+  byId('quickHeadset').addEventListener('click', () => openPage('headset'));
   backButton.addEventListener('click', () => {
     JarvisFeatures.stopTimers();
     homeView.hidden = false;

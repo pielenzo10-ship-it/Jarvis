@@ -29,7 +29,7 @@ if (!readme.includes(`« version ${version} »`)) throw new Error('README versio
 const requiredIds = [
   'orb', 'sommaire', 'menuToggle', 'menuClose', 'quickWeather', 'quickToday',
   'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews',
-  'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera',
+  'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset',
   'groqKey', 'saveGroqKey', 'pageView', 'pageContent', 'versionCounter'
 ];
 for (const id of requiredIds) {
