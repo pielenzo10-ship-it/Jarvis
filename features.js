@@ -41,11 +41,12 @@
   const coreThemes = {
     orange: {particle: '255,190,60', sphere: '255,166,0', spoke: '255,190,0', ring: '255,176,0', ringShadow: '255,170,0', coreStart: '255,240,180', coreMid: '255,200,80', coreEnd: '255,140,0', coreDot: '255,245,200'},
     blue: {particle: '120,200,255', sphere: '111,211,255', spoke: '111,211,255', ring: '80,170,255', ringShadow: '80,170,255', coreStart: '220,245,255', coreMid: '120,210,255', coreEnd: '0,120,255', coreDot: '235,250,255'},
+    holographic: {particle: '120,220,255', sphere: '90,210,255', spoke: '140,230,255', ring: '70,180,255', ringShadow: '80,190,255', coreStart: '240,255,255', coreMid: '150,230,255', coreEnd: '0,120,255', coreDot: '255,255,255'},
     green: {particle: '120,255,170', sphere: '80,220,140', spoke: '80,220,140', ring: '60,200,120', ringShadow: '60,200,120', coreStart: '230,255,240', coreMid: '140,255,190', coreEnd: '0,160,90', coreDot: '240,255,245'},
     violet: {particle: '210,160,255', sphere: '190,120,255', spoke: '190,120,255', ring: '170,100,255', ringShadow: '170,100,255', coreStart: '245,230,255', coreMid: '210,160,255', coreEnd: '130,60,220', coreDot: '250,240,255'}
   };
-  let coreTheme = storageGet('jarvis_core_theme', 'orange');
-  if (!coreThemes[coreTheme]) coreTheme = 'orange';
+  let coreTheme = storageGet('jarvis_core_theme', 'holographic');
+  if (!coreThemes[coreTheme]) coreTheme = 'holographic';
   let voiceCommands = storageGet('jarvis_voice_commands', []);
   if (!Array.isArray(voiceCommands)) voiceCommands = [];
   let localMessages = storageGet('jarvis_messages', []);
@@ -74,6 +75,8 @@
   if (!headsetPalettes[headsetFinish]) headsetFinish = 'cyan';
   let headsetView = storageGet('jarvis_headset_view', 'solid');
   if (!['solid', 'wireframe', 'xray'].includes(headsetView)) headsetView = 'solid';
+  let headsetVariant = storageGet('jarvis_headset_variant', 'standard');
+  if (!['standard', 'pro', 'ultra'].includes(headsetVariant)) headsetVariant = 'standard';
   let headsetAnimation = null;
   let headsetCanvas = null;
   let headsetRunning = false;
@@ -98,7 +101,7 @@
     content.replaceChildren();
     content.append(make('p', '', 'Choisis la couleur du noyau 3D.'));
     const grid = make('div', 'theme-grid');
-    for (const [name, label] of [['orange', 'Orange'], ['blue', 'Bleu'], ['green', 'Vert'], ['violet', 'Violet']]) {
+    for (const [name, label] of [['orange', 'Orange'], ['blue', 'Bleu'], ['holographic', 'Holographique'], ['green', 'Vert'], ['violet', 'Violet']]) {
       const button = makeButton(label, () => {
         coreTheme = name;
         storageSet('jarvis_core_theme', name);
@@ -130,7 +133,8 @@
     const y = point[1] * Math.cos(tilt) - z * Math.sin(tilt);
     const depth = point[1] * Math.sin(tilt) + z * Math.cos(tilt);
     const perspective = 1 / (1 - depth * 0.16);
-    const scale = Math.min(width, height) * 0.25 * headsetScale * perspective;
+    const variantScale = headsetVariant === 'pro' ? 1.08 : headsetVariant === 'ultra' ? 1.16 : 1;
+    const scale = Math.min(width, height) * 0.25 * headsetScale * variantScale * perspective;
     return {x: width / 2 + x * scale, y: height / 2 - y * scale, z: depth};
   }
 
@@ -257,7 +261,59 @@
   function renderHeadset(content, context) {
     stopHeadset();
     content.replaceChildren();
-    content.append(make('p', '', 'Approximation interactive inspirée de la vidéo. Glisse sur le casque pour le tourner ; aucune connexion ou action réelle n’est simulée.'));
+    content.append(make('h3', '', 'Ton casque'));
+    content.append(make('p', '', 'Approximation interactive inspirée de la capture. Glisse pour tourner ; aucune connexion réelle n’est simulée.'));
+    const layout = make('div', 'headset-layout');
+    const optionsPanel = make('div', 'headset-options feature-card');
+    optionsPanel.append(make('h3', '', 'Options'));
+    const finish = make('select');
+    finish.id = 'headsetFinish';
+    finish.setAttribute('aria-label', 'Coque du casque');
+    for (const [value, label] of [['cyan', 'Cyan'], ['orange', 'Orange'], ['violet', 'Violet']]) {
+      const option = make('option', '', label);
+      option.value = value;
+      finish.append(option);
+    }
+    finish.value = headsetFinish;
+    finish.addEventListener('change', () => {
+      headsetFinish = finish.value;
+      storageSet('jarvis_headset_finish', headsetFinish);
+      drawHeadset(Date.now());
+    });
+    const variant = make('select');
+    variant.id = 'headsetVariant';
+    variant.setAttribute('aria-label', 'Millésime du casque');
+    for (const [value, label] of [['standard', 'Standard'], ['pro', 'Pro'], ['ultra', 'Ultra']]) {
+      const option = make('option', '', label);
+      option.value = value;
+      variant.append(option);
+    }
+    variant.value = headsetVariant;
+    variant.addEventListener('change', () => {
+      headsetVariant = variant.value;
+      storageSet('jarvis_headset_variant', headsetVariant);
+      drawHeadset(Date.now());
+    });
+    const view = make('select');
+    view.id = 'headsetView';
+    view.setAttribute('aria-label', 'Visuels du casque');
+    for (const [value, label] of [['solid', 'Solide'], ['wireframe', 'Filaire'], ['xray', 'X-ray']]) {
+      const option = make('option', '', label);
+      option.value = value;
+      view.append(option);
+    }
+    view.value = headsetView;
+    view.addEventListener('change', () => {
+      headsetView = view.value;
+      storageSet('jarvis_headset_view', headsetView);
+      drawHeadset(Date.now());
+    });
+    for (const [label, control] of [['Coque', finish], ['Millésime', variant], ['Visuels', view]]) {
+      const labelElement = make('label', '', label);
+      labelElement.htmlFor = control.id;
+      optionsPanel.append(labelElement);
+      optionsPanel.append(control);
+    }
     const stage = make('div', 'camera-stage headset-stage');
     const canvas = make('canvas');
     canvas.width = 640;
@@ -265,17 +321,21 @@
     canvas.setAttribute('aria-label', 'Casque 3D interactif');
     stage.append(canvas);
     stage.style.touchAction = 'none';
-    content.append(stage);
+    layout.append(optionsPanel);
+    layout.append(stage);
+    content.append(layout);
     headsetCanvas = canvas;
     headsetRunning = true;
-    const status = make('p', '', 'Glisse pour tourner. Choisis une finition et un rendu.');
+    const status = make('p', '', 'Glisse pour tourner. Choisis une coque, un millésime et des visuels.');
     const controls = make('div', 'feature-actions');
-    controls.append(makeButton('Démontrer', () => {
+    const demoButton = makeButton('Démonstre-le', () => {
       headsetDemo = !headsetDemo;
       status.textContent = headsetDemo ? 'Démonstration en cours.' : 'Démonstration arrêtée.';
       if (!context.reducedMotion && !headsetAnimation) headsetAnimation = requestAnimationFrame(animateHeadset);
       drawHeadset(Date.now());
-    }));
+    });
+    demoButton.className = 'headset-demo';
+    controls.append(demoButton);
     controls.append(makeButton('Réinitialiser', () => {
       headsetRotation = 0;
       headsetScale = 1;
@@ -292,36 +352,6 @@
       drawHeadset(Date.now());
     }));
     content.append(controls);
-    const options = make('div', 'feature-form');
-    const finish = make('select');
-    finish.setAttribute('aria-label', 'Finition du casque');
-    for (const [value, label] of [['cyan', 'Cyan'], ['orange', 'Orange'], ['violet', 'Violet']]) {
-      const option = make('option', '', label);
-      option.value = value;
-      finish.append(option);
-    }
-    finish.value = headsetFinish;
-    finish.addEventListener('change', () => {
-      headsetFinish = finish.value;
-      storageSet('jarvis_headset_finish', headsetFinish);
-      drawHeadset(Date.now());
-    });
-    const view = make('select');
-    view.setAttribute('aria-label', 'Rendu du casque');
-    for (const [value, label] of [['solid', 'Solide'], ['wireframe', 'Filaire'], ['xray', 'X-ray']]) {
-      const option = make('option', '', label);
-      option.value = value;
-      view.append(option);
-    }
-    view.value = headsetView;
-    view.addEventListener('change', () => {
-      headsetView = view.value;
-      storageSet('jarvis_headset_view', headsetView);
-      drawHeadset(Date.now());
-    });
-    options.append(finish);
-    options.append(view);
-    content.append(options);
     content.append(status);
     let drag = null;
     stage.addEventListener('pointerdown', event => {
@@ -440,6 +470,7 @@
   const voiceActions = [
     ['weather', 'Météo'],
     ['today', 'Actualités du jour'],
+    ['briefing', 'Briefing'],
     ['map', 'Carte'],
     ['messages', 'Messages'],
     ['headset', 'Casque 3D'],
