@@ -714,6 +714,9 @@
   function renderCamera(content) {
     content.replaceChildren();
     content.append(make('p', '', 'Active la caméra, touche Importer une image pour choisir une photo, puis déplace-la avec les gestures. La vidéo et l’image restent sur ton appareil, sans enregistrement ni envoi.'));
+    const importButton = makeButton('Importer une image', () => fileInput.click());
+    importButton.className = 'action';
+    content.append(importButton);
     const stage = make('div', 'camera-stage');
     const video = make('video');
     video.autoplay = true;
@@ -857,9 +860,6 @@
       };
       image.src = url;
     });
-    const importButton = makeButton('Importer une image', () => fileInput.click());
-    importButton.className = 'action';
-    content.append(importButton);
     content.append(fileInput);
     content.append(status);
   }
