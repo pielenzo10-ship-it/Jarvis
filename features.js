@@ -713,7 +713,7 @@
 
   function renderCamera(content) {
     content.replaceChildren();
-    content.append(make('p', '', 'Active la caméra, importe une photo ou une image, puis déplace-la avec les gestures. La vidéo et l’image restent sur ton appareil, sans enregistrement ni envoi.'));
+    content.append(make('p', '', 'Active la caméra, touche Importer une image pour choisir une photo, puis déplace-la avec les gestures. La vidéo et l’image restent sur ton appareil, sans enregistrement ni envoi.'));
     const stage = make('div', 'camera-stage');
     const video = make('video');
     video.autoplay = true;
@@ -829,6 +829,7 @@
     fileInput.type = 'file';
     fileInput.accept = 'image/*';
     fileInput.setAttribute('aria-label', 'Importer une image pour la caméra');
+    fileInput.hidden = true;
     fileInput.addEventListener('change', () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
@@ -856,6 +857,9 @@
       };
       image.src = url;
     });
+    const importButton = makeButton('Importer une image', () => fileInput.click());
+    importButton.className = 'action';
+    content.append(importButton);
     content.append(fileInput);
     content.append(status);
   }

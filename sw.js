@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jarvis-static-v35';
+const CACHE_NAME = 'jarvis-static-v36';
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
 const APP_SHELL = ['./', './index.html', './features.js', './manifest.webmanifest', './icon-192.png', './icon-512.png']
   .map(path => new URL(path, self.registration.scope).href);
