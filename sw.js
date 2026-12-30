@@ -1,6 +1,6 @@
-const CACHE_NAME = 'jarvis-static-v36';
+const CACHE_NAME = 'jarvis-static-v37';
 const INDEX_URL = new URL('./index.html', self.registration.scope).href;
-const APP_SHELL = ['./', './index.html', './features.js', './manifest.webmanifest', './icon-192.png', './icon-512.png']
+const APP_SHELL = ['./', './index.html', './features.js', './features.js?v=37', './manifest.webmanifest', './icon-192.png', './icon-512.png']
   .map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', event => {
@@ -32,6 +32,6 @@ self.addEventListener('fetch', event => {
     return;
   }
   event.respondWith(
-    caches.match(event.request).then(cached => cached || fetch(event.request))
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
