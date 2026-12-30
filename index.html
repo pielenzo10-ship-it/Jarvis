@@ -47,11 +47,13 @@ input:focus,textarea:focus,select:focus,button:focus-visible{outline:2px solid v
 #groqStatus{margin:8px 0 0;font-size:.8rem}
 #menuToggle{position:fixed;left:8px;top:max(12px,env(safe-area-inset-top));z-index:30;width:44px;height:44px;padding:0;background:var(--acc);color:var(--bg);border-color:var(--acc);font-size:1.2rem;box-shadow:0 0 18px rgba(57,198,255,.45);clip-path:polygon(0 0,80% 0,100% 20%,100% 100%,20% 100%,0 80%)}
 #menuBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;backdrop-filter:blur(4px)}
-#sommaire{position:fixed;left:0;top:0;bottom:0;width:min(88vw,320px);background-color:rgba(2,7,19,.98);background-image:linear-gradient(180deg,rgba(7,24,39,.98),rgba(2,7,19,.98)),linear-gradient(rgba(57,198,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(57,198,255,.07) 1px,transparent 1px);background-size:auto,24px 24px,24px 24px;border-right:2px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg);box-shadow:inset 0 0 28px rgba(57,198,255,.08);backdrop-filter:blur(18px);clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px));filter:drop-shadow(8px 0 18px rgba(57,198,255,.25))}
+#sommaire{position:fixed;left:0;top:0;bottom:0;width:min(88vw,320px);background-color:rgba(2,7,19,.98);background-image:linear-gradient(180deg,rgba(7,24,39,.98),rgba(2,7,19,.98)),linear-gradient(rgba(57,198,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(57,198,255,.07) 1px,transparent 1px);background-size:auto,24px 24px,24px 24px;border-right:2px solid var(--acc);padding:16px;z-index:30;overflow:auto;color:var(--fg);box-shadow:inset 0 0 28px rgba(57,198,255,.08);backdrop-filter:blur(18px)}
 .sommaire-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;background:linear-gradient(135deg,rgba(57,198,255,.95),#1676b8);color:#020713;padding:12px 4px 12px 12px;border-radius:0;clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,0 100%);box-shadow:0 0 20px rgba(57,198,255,.35)}
 #menuClose{width:52px;height:52px;padding:0;font-size:1.8rem;margin-left:auto;background:rgba(2,7,19,.85);color:var(--acc);border:1px solid var(--acc);border-radius:10px;box-shadow:0 0 14px rgba(57,198,255,.35)}
 .sommaire-links{display:flex;flex-direction:column;gap:10px}
-#sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;text-align:left;background:rgba(57,198,255,.09);color:var(--fg);border:1px solid rgba(57,198,255,.45);font-size:.92rem;backdrop-filter:blur(8px);border-radius:0;clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);box-shadow:inset 0 0 14px rgba(57,198,255,.04)}
+#menuSearch{width:100%;margin-bottom:12px}
+.menu-group{color:var(--acc);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;margin:12px 0 0}
+#sommaire button{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;text-align:left;background:rgba(57,198,255,.09);color:var(--fg);border:1px solid rgba(57,198,255,.45);font-size:.92rem;backdrop-filter:blur(8px);border-radius:12px;box-shadow:inset 0 0 14px rgba(57,198,255,.04)}
 #sommaire button:hover,#sommaire button:focus-visible{background:rgba(57,198,255,.22);box-shadow:0 0 16px rgba(57,198,255,.3)}
 #pageView{width:100%;max-width:520px;display:flex;flex-direction:column;gap:12px;background:rgba(2,7,19,.92);border:1px solid rgba(57,198,255,.5);border-radius:20px;padding:16px;box-shadow:0 0 28px rgba(57,198,255,.14);backdrop-filter:blur(12px)}
 #appBar{display:flex;align-items:center;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px}
@@ -79,13 +81,6 @@ textarea{min-height:120px;resize:vertical}
 .camera-stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:16px;overflow:hidden;border:1px solid rgba(111,211,255,.35)}
 .camera-stage video,.camera-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camera-stage canvas{pointer-events:none}
-.headset-stage{background:radial-gradient(circle at 50% 45%,rgba(80,210,255,.16),#02070d 70%)}
-.headset-layout{display:grid;gap:12px}
-.headset-options{display:flex;flex-direction:column;gap:8px;margin:0}
-.headset-options h3{margin:0}
-.headset-options label{color:var(--dim);font-size:.8rem}
-.headset-demo{background:var(--acc);color:var(--bg);font-weight:700}
-@media(min-width:600px){.headset-layout{grid-template-columns:170px minmax(0,1fr);align-items:start}}
 .shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
 .shortcut-card{display:flex;align-items:center;gap:8px;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);text-decoration:none}
 .shortcut-card:hover,.shortcut-card:focus-visible{border-color:var(--acc);box-shadow:0 0 12px rgba(111,211,255,.25)}
@@ -104,7 +99,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 34</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 35</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -120,21 +115,25 @@ textarea{min-height:120px;resize:vertical}
 <div id="menuBackdrop" hidden></div>
 <aside id="sommaire" aria-label="Sommaire" aria-hidden="true" hidden>
 <div class="sommaire-header"><strong>Jarvis</strong><button id="menuClose" type="button" aria-label="Fermer le sommaire">×</button></div>
+<input id="menuSearch" type="search" placeholder="Rechercher une fonction…" aria-label="Rechercher dans le menu">
 <div class="sommaire-links">
+<p class="menu-group">Assistant</p>
+<button id="quickBriefing" type="button"><span aria-hidden="true">✨</span> Briefing du jour</button>
+<button id="quickMemory" type="button"><span aria-hidden="true">🧠</span> Mémoire</button>
 <button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> Météo</button>
 <button id="quickToday" type="button"><span aria-hidden="true">📰</span> Informations d’aujourd’hui</button>
-<button id="quickBriefing" type="button"><span aria-hidden="true">✨</span> Briefing du jour</button>
 <button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> Carte interactive</button>
-<button id="quickMessages" type="button"><span aria-hidden="true">💬</span> Messages</button>
-<button id="quickThemes" type="button"><span aria-hidden="true">🎨</span> Thèmes du noyau</button>
-<button id="quickVoice" type="button"><span aria-hidden="true">🔔</span> Commandes vocales</button>
 <button id="quickNews" type="button"><span aria-hidden="true">📰</span> Actualités par catégorie</button>
-<button id="quickGames" type="button"><span aria-hidden="true">🎮</span> Mini-jeux</button>
-<button id="quickCountdown" type="button"><span aria-hidden="true">⏳</span> Compte à rebours</button>
+<p class="menu-group">Création</p>
+<button id="quickMessages" type="button"><span aria-hidden="true">💬</span> Messages</button>
 <button id="quickImages" type="button"><span aria-hidden="true">🔍</span> Recherche d’images</button>
 <button id="quickSummarize" type="button"><span aria-hidden="true">📄</span> Résumé de texte</button>
 <button id="quickCamera" type="button"><span aria-hidden="true">🎥</span> Caméra 3D</button>
-<button id="quickHeadset" type="button"><span aria-hidden="true">🎧</span> Casque 3D</button>
+<p class="menu-group">Outils</p>
+<button id="quickThemes" type="button"><span aria-hidden="true">🎨</span> Thèmes du noyau</button>
+<button id="quickVoice" type="button"><span aria-hidden="true">🔔</span> Commandes vocales</button>
+<button id="quickGames" type="button"><span aria-hidden="true">🎮</span> Mini-jeux</button>
+<button id="quickCountdown" type="button"><span aria-hidden="true">⏳</span> Compte à rebours</button>
 </div>
 <details id="apiSettings">
 <summary>Clé API Groq (obligatoire)</summary>
@@ -199,14 +198,20 @@ textarea{min-height:120px;resize:vertical}
   let finalTranscript = '';
   let recognition = null;
   let groqApiKey = '';
+  let memories = [];
+  try {
+    const savedMemories = JSON.parse(localStorage.getItem('jarvis_memories') || '[]');
+    if (Array.isArray(savedMemories)) memories = savedMemories.filter(memory => typeof memory === 'string');
+  } catch (error) {}
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
-  const quickButtons = ['quickWeather', 'quickToday', 'quickBriefing', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset'].map(byId);
+  const quickButtons = ['quickWeather', 'quickToday', 'quickBriefing', 'quickMemory', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera'].map(byId);
   const sommaire = byId('sommaire');
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
   const menuClose = byId('menuClose');
+  const menuSearch = byId('menuSearch');
   const shutdownButton = byId('shutdownButton');
   const homeView = byId('homeView');
   const pageView = byId('pageView');
@@ -224,7 +229,13 @@ textarea{min-height:120px;resize:vertical}
     menuToggle.hidden = open;
     menuToggle.setAttribute('aria-expanded', String(open));
     menuBackdrop.hidden = !open;
-    if (open && typeof menuClose.focus === 'function') menuClose.focus({preventScroll: true});
+    if (open) {
+      if (menuSearch) {
+        menuSearch.value = '';
+        quickButtons.forEach(button => { button.hidden = false; });
+      }
+      if (typeof menuClose.focus === 'function') menuClose.focus({preventScroll: true});
+    }
   }
 
   function setJarvisEnabled(enabled) {
@@ -412,6 +423,15 @@ textarea{min-height:120px;resize:vertical}
     return JarvisFeatures.fetchJson(url);
   }
 
+  function saveMemories() {
+    try { localStorage.setItem('jarvis_memories', JSON.stringify(memories)); } catch (error) {}
+  }
+
+  function memoryPrompt() {
+    if (!memories.length) return '';
+    return `\n\nInformations à prendre en compte :\n${memories.map((memory, index) => `${index + 1}. ${memory}`).join('\n')}`;
+  }
+
   async function groqAnswer(question) {
     const response = await JarvisFeatures.fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
       method: 'POST',
@@ -422,7 +442,7 @@ textarea{min-height:120px;resize:vertical}
       body: JSON.stringify({
         model: 'openai/gpt-oss-20b',
         messages: [
-          {role: 'system', content: 'Tu es Jarvis, un assistant vocal en français. Réponds en 1 à 3 phrases, simplement, sans mise en forme.'},
+          {role: 'system', content: `Tu es Jarvis, un assistant vocal en français. Réponds en 1 à 3 phrases, simplement, sans mise en forme.${memoryPrompt()}`},
           {role: 'user', content: question}
         ],
         temperature: 0.3,
@@ -490,6 +510,52 @@ textarea{min-height:120px;resize:vertical}
       title: data.feed && data.feed.title ? data.feed.title : 'Actualités du jour',
       items: data.items.slice(0, 6).map(item => ({title: item.title, link: item.link, pubDate: item.pubDate}))
     };
+  }
+
+  function renderMemoryPage() {
+    pageContent.replaceChildren();
+    const intro = document.createElement('p');
+    intro.textContent = 'Enregistre des informations pour que Jarvis les prenne en compte dans tes prochaines réponses. Elles restent dans ce navigateur.';
+    pageContent.append(intro);
+    const form = document.createElement('div');
+    form.className = 'feature-form';
+    const input = document.createElement('textarea');
+    input.placeholder = 'Ex. Je m’appelle Alex et je préfère le français.';
+    input.setAttribute('aria-label', 'Nouvelle mémoire');
+    const addButton = document.createElement('button');
+    addButton.type = 'button';
+    addButton.textContent = 'Mémoriser';
+    addButton.addEventListener('click', () => {
+      const text = input.value.trim();
+      if (!text) return;
+      memories.push(text);
+      saveMemories();
+      input.value = '';
+      renderMemoryPage();
+    });
+    form.append(input);
+    form.append(addButton);
+    pageContent.append(form);
+    const list = document.createElement('div');
+    if (!memories.length) list.textContent = 'Aucune mémoire enregistrée.';
+    for (const [index, memory] of memories.entries()) {
+      const item = document.createElement('div');
+      item.className = 'feature-card note-item';
+      const text = document.createElement('span');
+      text.textContent = memory;
+      const removeButton = document.createElement('button');
+      removeButton.type = 'button';
+      removeButton.textContent = 'Supprimer';
+      removeButton.addEventListener('click', () => {
+        memories = memories.filter((_, memoryIndex) => memoryIndex !== index);
+        saveMemories();
+        renderMemoryPage();
+      });
+      item.append(text);
+      item.append(removeButton);
+      list.append(item);
+    }
+    pageContent.append(list);
   }
 
   async function renderBriefing() {
@@ -727,12 +793,14 @@ textarea{min-height:120px;resize:vertical}
     homeView.hidden = true;
     pageView.hidden = false;
     pageContent.replaceChildren();
-    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', briefing: 'Briefing du jour', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D', headset: 'Casque 3D'};
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', briefing: 'Briefing du jour', memory: 'Mémoire', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D'};
     pageTitle.textContent = titles[type] || 'Jarvis';
     pageContent.textContent = 'Chargement…';
     try {
-      if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera', 'headset'].includes(type)) {
+      if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera'].includes(type)) {
         await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, reducedMotion, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
+      } else if (type === 'memory') {
+        renderMemoryPage();
       } else if (type === 'briefing') {
         await renderBriefing();
       } else if (type === 'map') {
@@ -826,6 +894,7 @@ textarea{min-height:120px;resize:vertical}
   byId('quickWeather').addEventListener('click', () => openPage('weather'));
   byId('quickToday').addEventListener('click', () => openPage('today'));
   byId('quickBriefing').addEventListener('click', () => openPage('briefing'));
+  byId('quickMemory').addEventListener('click', () => openPage('memory'));
   byId('quickMap').addEventListener('click', () => openPage('map'));
   byId('quickMessages').addEventListener('click', () => openPage('messages'));
   byId('quickThemes').addEventListener('click', () => openPage('themes'));
@@ -836,7 +905,6 @@ textarea{min-height:120px;resize:vertical}
   byId('quickImages').addEventListener('click', () => openPage('images'));
   byId('quickSummarize').addEventListener('click', () => openPage('summarize'));
   byId('quickCamera').addEventListener('click', () => openPage('camera'));
-  byId('quickHeadset').addEventListener('click', () => openPage('headset'));
   backButton.addEventListener('click', () => {
     JarvisFeatures.stopTimers();
     homeView.hidden = false;
@@ -844,6 +912,14 @@ textarea{min-height:120px;resize:vertical}
     pageContent.replaceChildren();
   });
 
+  if (menuSearch) {
+    menuSearch.addEventListener('input', () => {
+      const query = normalize(menuSearch.value);
+      quickButtons.forEach(button => {
+        button.hidden = Boolean(query) && !normalize(button.textContent).includes(query);
+      });
+    });
+  }
   menuToggle.addEventListener('click', () => setSommaireOpen(true));
   menuClose.addEventListener('click', () => {
     setSommaireOpen(false);

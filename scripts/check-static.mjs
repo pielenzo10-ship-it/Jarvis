@@ -27,15 +27,15 @@ if (serviceWorker) {
 if (!readme.includes(`« version ${version} »`)) throw new Error('README version mismatch');
 
 const requiredIds = [
-  'orb', 'sommaire', 'menuToggle', 'menuClose', 'quickWeather', 'quickToday', 'quickBriefing',
+  'orb', 'sommaire', 'menuToggle', 'menuClose', 'menuSearch', 'quickWeather', 'quickToday', 'quickBriefing', 'quickMemory',
   'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews',
-  'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset',
+  'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera',
   'groqKey', 'saveGroqKey', 'pageView', 'pageContent', 'versionCounter'
 ];
 for (const id of requiredIds) {
   if (!html.includes(`id="${id}"`)) throw new Error(`Missing #${id}`);
 }
-for (const id of ['quickDate', 'quickFlashcards', 'quickNotes']) {
+for (const id of ['quickDate', 'quickFlashcards', 'quickNotes', 'quickHeadset']) {
   if (html.includes(`id="${id}"`)) throw new Error(`Removed option is still present: #${id}`);
 }
 if (!Array.isArray(manifest.icons) || manifest.icons.length < 2) {

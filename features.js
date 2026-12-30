@@ -66,23 +66,8 @@
   let cameraVideo = null;
   let cameraCanvas = null;
   let cameraShape = 'cube';
-  const headsetPalettes = {
-    cyan: {main: '80,215,255', dark: '15,75,120', glow: '190,250,255'},
-    orange: {main: '255,180,70', dark: '120,55,10', glow: '255,235,180'},
-    violet: {main: '195,140,255', dark: '70,35,120', glow: '240,220,255'}
-  };
-  let headsetFinish = storageGet('jarvis_headset_finish', 'cyan');
-  if (!headsetPalettes[headsetFinish]) headsetFinish = 'cyan';
-  let headsetView = storageGet('jarvis_headset_view', 'solid');
-  if (!['solid', 'wireframe', 'xray'].includes(headsetView)) headsetView = 'solid';
-  let headsetVariant = storageGet('jarvis_headset_variant', 'standard');
-  if (!['standard', 'pro', 'ultra'].includes(headsetVariant)) headsetVariant = 'standard';
-  let headsetAnimation = null;
-  let headsetCanvas = null;
-  let headsetRunning = false;
-  let headsetDemo = false;
-  let headsetRotation = 0;
-  let headsetScale = 1;
+  let cameraCustomImage = null;
+  let cameraImageRequest = 0;
 
   function stopTimers() {
     if (countdownTimer) {
@@ -94,7 +79,6 @@
       memoryTimer = null;
     }
     stopCamera();
-    stopHeadset();
   }
 
   function renderThemes(content, context) {
@@ -112,264 +96,6 @@
       grid.append(button);
     }
     content.append(grid);
-  }
-
-  function stopHeadset() {
-    if (headsetAnimation) {
-      if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(headsetAnimation);
-      headsetAnimation = null;
-    }
-    headsetRunning = false;
-    headsetDemo = false;
-    headsetCanvas = null;
-  }
-
-  function projectHeadsetPoint(point, rotation, width, height) {
-    const cos = Math.cos(rotation);
-    const sin = Math.sin(rotation);
-    const x = point[0] * cos - point[2] * sin;
-    const z = point[0] * sin + point[2] * cos;
-    const tilt = 0.18;
-    const y = point[1] * Math.cos(tilt) - z * Math.sin(tilt);
-    const depth = point[1] * Math.sin(tilt) + z * Math.cos(tilt);
-    const perspective = 1 / (1 - depth * 0.16);
-    const variantScale = headsetVariant === 'pro' ? 1.08 : headsetVariant === 'ultra' ? 1.16 : 1;
-    const scale = Math.min(width, height) * 0.25 * headsetScale * variantScale * perspective;
-    return {x: width / 2 + x * scale, y: height / 2 - y * scale, z: depth};
-  }
-
-  function headsetBox(center, size) {
-    const [cx, cy, cz] = center;
-    const [width, height, depth] = size;
-    const vertices = [
-      [cx - width / 2, cy - height / 2, cz - depth / 2],
-      [cx + width / 2, cy - height / 2, cz - depth / 2],
-      [cx + width / 2, cy + height / 2, cz - depth / 2],
-      [cx - width / 2, cy + height / 2, cz - depth / 2],
-      [cx - width / 2, cy - height / 2, cz + depth / 2],
-      [cx + width / 2, cy - height / 2, cz + depth / 2],
-      [cx + width / 2, cy + height / 2, cz + depth / 2],
-      [cx - width / 2, cy + height / 2, cz + depth / 2]
-    ];
-    return [
-      [0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4],
-      [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]
-    ].map(face => face.map(index => vertices[index]));
-  }
-
-  function drawHeadset(time) {
-    if (!headsetCanvas) return;
-    const context = headsetCanvas.getContext('2d');
-    const width = headsetCanvas.width;
-    const height = headsetCanvas.height;
-    const palette = headsetPalettes[headsetFinish] || headsetPalettes.cyan;
-    const seconds = (time || 0) / 1000;
-    const project = point => projectHeadsetPoint(point, headsetRotation, width, height);
-    const trace = points => {
-      context.beginPath();
-      points.forEach((point, index) => {
-        if (index === 0) context.moveTo(point.x, point.y);
-        else context.lineTo(point.x, point.y);
-      });
-      context.lineTo(points[0].x, points[0].y);
-    };
-    context.clearRect(0, 0, width, height);
-    context.lineWidth = 1;
-    context.strokeStyle = `rgba(${palette.main},0.12)`;
-    for (let index = -2; index <= 2; index += 1) {
-      const first = project([index, -1.35, -2]);
-      const second = project([index, -1.35, 2]);
-      const third = project([-2, -1.35, index]);
-      const fourth = project([2, -1.35, index]);
-      context.beginPath();
-      context.moveTo(first.x, first.y);
-      context.lineTo(second.x, second.y);
-      context.moveTo(third.x, third.y);
-      context.lineTo(fourth.x, fourth.y);
-      context.stroke();
-    }
-    for (let index = 0; index < 24; index += 1) {
-      const angle = index * 2.4 + seconds * 0.08;
-      const point = project([Math.cos(angle) * 1.8, Math.sin(angle * 1.3) * 1.1, Math.sin(angle) * 1.4]);
-      context.fillStyle = `rgba(${palette.main},0.35)`;
-      context.fillRect(point.x, point.y, 2, 2);
-    }
-    const faces = [];
-    for (const center of [[-1.05, -0.2, 0], [1.05, -0.2, 0]]) {
-      faces.push(...headsetBox(center, [0.62, 0.95, 0.62]));
-    }
-    const faceDepth = face => face.reduce((sum, point) => sum + project(point).z, 0) / face.length;
-    faces.sort((first, second) => faceDepth(first) - faceDepth(second));
-    for (const face of faces) {
-      trace(face.map(project));
-      if (headsetView !== 'wireframe') {
-        context.fillStyle = `rgba(${headsetView === 'xray' ? palette.main : palette.dark},${headsetView === 'xray' ? 0.08 : 0.55})`;
-        context.fill();
-      }
-      context.strokeStyle = `rgba(${palette.main},0.85)`;
-      context.lineWidth = 1.4;
-      context.stroke();
-    }
-    for (const [z, alpha, lineWidth] of [[-0.28, 0.35, 3], [0.28, 0.9, 5]]) {
-      context.beginPath();
-      for (let index = 0; index <= 24; index += 1) {
-        const angle = Math.PI * index / 24;
-        const point = project([Math.cos(angle) * 1.35, Math.sin(angle) * 1.05 + 0.2, z]);
-        if (index === 0) context.moveTo(point.x, point.y);
-        else context.lineTo(point.x, point.y);
-      }
-      context.strokeStyle = `rgba(${palette.main},${alpha})`;
-      context.lineWidth = lineWidth;
-      context.stroke();
-    }
-    const visor = [
-      [-0.78, 0.48, 0.48], [0.78, 0.48, 0.48], [0.92, 0.05, 0.65],
-      [0.62, -0.58, 0.62], [-0.62, -0.58, 0.62], [-0.92, 0.05, 0.65]
-    ].map(project);
-    trace(visor);
-    context.fillStyle = `rgba(${palette.main},0.12)`;
-    context.fill();
-    context.strokeStyle = `rgba(${palette.glow},0.8)`;
-    context.lineWidth = 2;
-    context.stroke();
-    const core = project([0, -0.05, 0.82]);
-    const radius = Math.max(1, 20 * headsetScale + (headsetDemo ? Math.sin(seconds * 4) * 4 : 0));
-    const gradient = context.createRadialGradient(core.x, core.y, 0, core.x, core.y, radius);
-    gradient.addColorStop(0, `rgba(${palette.glow},1)`);
-    gradient.addColorStop(0.35, `rgba(${palette.main},0.8)`);
-    gradient.addColorStop(1, `rgba(${palette.main},0)`);
-    context.fillStyle = gradient;
-    context.beginPath();
-    context.arc(core.x, core.y, radius, 0, Math.PI * 2);
-    context.fill();
-    for (const x of [-1.05, 1.05]) {
-      const point = project([x, -0.2, 0.36]);
-      context.fillStyle = `rgba(${palette.glow},0.9)`;
-      context.beginPath();
-      context.arc(point.x, point.y, Math.max(1, 4 * headsetScale), 0, Math.PI * 2);
-      context.fill();
-    }
-  }
-
-  function animateHeadset(time) {
-    if (!headsetRunning || !headsetCanvas) return;
-    headsetRotation += headsetDemo ? 0.012 : 0.003;
-    drawHeadset(time || 0);
-    headsetAnimation = requestAnimationFrame(animateHeadset);
-  }
-
-  function renderHeadset(content, context) {
-    stopHeadset();
-    content.replaceChildren();
-    content.append(make('h3', '', 'Ton casque'));
-    content.append(make('p', '', 'Approximation interactive inspirée de la capture. Glisse pour tourner ; aucune connexion réelle n’est simulée.'));
-    const layout = make('div', 'headset-layout');
-    const optionsPanel = make('div', 'headset-options feature-card');
-    optionsPanel.append(make('h3', '', 'Options'));
-    const finish = make('select');
-    finish.id = 'headsetFinish';
-    finish.setAttribute('aria-label', 'Coque du casque');
-    for (const [value, label] of [['cyan', 'Cyan'], ['orange', 'Orange'], ['violet', 'Violet']]) {
-      const option = make('option', '', label);
-      option.value = value;
-      finish.append(option);
-    }
-    finish.value = headsetFinish;
-    finish.addEventListener('change', () => {
-      headsetFinish = finish.value;
-      storageSet('jarvis_headset_finish', headsetFinish);
-      drawHeadset(Date.now());
-    });
-    const variant = make('select');
-    variant.id = 'headsetVariant';
-    variant.setAttribute('aria-label', 'Millésime du casque');
-    for (const [value, label] of [['standard', 'Standard'], ['pro', 'Pro'], ['ultra', 'Ultra']]) {
-      const option = make('option', '', label);
-      option.value = value;
-      variant.append(option);
-    }
-    variant.value = headsetVariant;
-    variant.addEventListener('change', () => {
-      headsetVariant = variant.value;
-      storageSet('jarvis_headset_variant', headsetVariant);
-      drawHeadset(Date.now());
-    });
-    const view = make('select');
-    view.id = 'headsetView';
-    view.setAttribute('aria-label', 'Visuels du casque');
-    for (const [value, label] of [['solid', 'Solide'], ['wireframe', 'Filaire'], ['xray', 'X-ray']]) {
-      const option = make('option', '', label);
-      option.value = value;
-      view.append(option);
-    }
-    view.value = headsetView;
-    view.addEventListener('change', () => {
-      headsetView = view.value;
-      storageSet('jarvis_headset_view', headsetView);
-      drawHeadset(Date.now());
-    });
-    for (const [label, control] of [['Coque', finish], ['Millésime', variant], ['Visuels', view]]) {
-      const labelElement = make('label', '', label);
-      labelElement.htmlFor = control.id;
-      optionsPanel.append(labelElement);
-      optionsPanel.append(control);
-    }
-    const stage = make('div', 'camera-stage headset-stage');
-    const canvas = make('canvas');
-    canvas.width = 640;
-    canvas.height = 480;
-    canvas.setAttribute('aria-label', 'Casque 3D interactif');
-    stage.append(canvas);
-    stage.style.touchAction = 'none';
-    layout.append(optionsPanel);
-    layout.append(stage);
-    content.append(layout);
-    headsetCanvas = canvas;
-    headsetRunning = true;
-    const status = make('p', '', 'Glisse pour tourner. Choisis une coque, un millésime et des visuels.');
-    const controls = make('div', 'feature-actions');
-    const demoButton = makeButton('Démonstre-le', () => {
-      headsetDemo = !headsetDemo;
-      status.textContent = headsetDemo ? 'Démonstration en cours.' : 'Démonstration arrêtée.';
-      if (!context.reducedMotion && !headsetAnimation) headsetAnimation = requestAnimationFrame(animateHeadset);
-      drawHeadset(Date.now());
-    });
-    demoButton.className = 'headset-demo';
-    controls.append(demoButton);
-    controls.append(makeButton('Réinitialiser', () => {
-      headsetRotation = 0;
-      headsetScale = 1;
-      headsetDemo = false;
-      status.textContent = 'Casque réinitialisé.';
-      drawHeadset(0);
-    }));
-    controls.append(makeButton('Zoom +', () => {
-      headsetScale = Math.min(1.8, headsetScale + 0.15);
-      drawHeadset(Date.now());
-    }));
-    controls.append(makeButton('Zoom −', () => {
-      headsetScale = Math.max(0.6, headsetScale - 0.15);
-      drawHeadset(Date.now());
-    }));
-    content.append(controls);
-    content.append(status);
-    let drag = null;
-    stage.addEventListener('pointerdown', event => {
-      drag = {id: event.pointerId, x: event.clientX, rotation: headsetRotation};
-      if (stage.setPointerCapture) {
-        try { stage.setPointerCapture(event.pointerId); } catch (error) {}
-      }
-    });
-    stage.addEventListener('pointermove', event => {
-      if (!drag || drag.id !== event.pointerId) return;
-      headsetRotation = drag.rotation + (event.clientX - drag.x) * 0.01;
-      drawHeadset(Date.now());
-    });
-    const endDrag = () => { drag = null; };
-    stage.addEventListener('pointerup', endDrag);
-    stage.addEventListener('pointercancel', endDrag);
-    drawHeadset(0);
-    if (!context.reducedMotion) headsetAnimation = requestAnimationFrame(animateHeadset);
   }
 
   function renderMessages(content) {
@@ -471,9 +197,9 @@
     ['weather', 'Météo'],
     ['today', 'Actualités du jour'],
     ['briefing', 'Briefing'],
+    ['memory', 'Mémoire'],
     ['map', 'Carte'],
     ['messages', 'Messages'],
-    ['headset', 'Casque 3D'],
     ['games', 'Jeux'],
     ['countdown', 'Compte à rebours'],
     ['images', 'Images'],
@@ -864,6 +590,14 @@
     return {x: width / 2 + cameraOffset.x + x * scale * perspective, y: height / 2 + cameraOffset.y + y * scale * perspective};
   }
 
+  function clearCameraCustomImage() {
+    cameraImageRequest += 1;
+    if (cameraCustomImage && cameraCustomImage.url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(cameraCustomImage.url);
+    }
+    cameraCustomImage = null;
+  }
+
   function drawCameraObject(time) {
     if (!cameraRunning || !cameraCanvas) return;
     const currentTime = time || 0;
@@ -876,6 +610,20 @@
     const width = cameraCanvas.width;
     const height = cameraCanvas.height;
     context.clearRect(0, 0, width, height);
+    if (cameraCustomImage && cameraCustomImage.image && cameraCustomImage.image.complete) {
+      const image = cameraCustomImage.image;
+      const maxSize = Math.min(width, height) * 0.42 * cameraScale;
+      const ratio = image.width && image.height ? image.width / image.height : 1;
+      const drawWidth = ratio >= 1 ? maxSize : maxSize * ratio;
+      const drawHeight = ratio >= 1 ? maxSize / ratio : maxSize;
+      context.save();
+      context.translate(width / 2 + cameraOffset.x, height / 2 + cameraOffset.y);
+      context.rotate(cameraUserRotation);
+      context.drawImage(image, -drawWidth / 2, -drawHeight / 2, drawWidth, drawHeight);
+      context.restore();
+      cameraAnimation = requestAnimationFrame(drawCameraObject);
+      return;
+    }
     const seconds = currentTime / 1000;
     const segments = cameraShapes[cameraShape] || cameraShapes.cube;
     context.lineCap = 'round';
@@ -913,6 +661,7 @@
     cameraUserRotation = 0;
     cameraPointers.clear();
     cameraGesture = null;
+    clearCameraCustomImage();
   }
 
   async function startCamera(status, request, video) {
@@ -964,7 +713,7 @@
 
   function renderCamera(content) {
     content.replaceChildren();
-    content.append(make('p', '', 'Active la caméra pour visualiser des objets 3D en direct par-dessus. Glisse avec un doigt pour déplacer, pince avec deux doigts pour zoomer et tourner. La vidéo n’est ni enregistrée ni envoyée.'));
+    content.append(make('p', '', 'Active la caméra, importe une photo ou une image, puis déplace-la avec les gestures. La vidéo et l’image restent sur ton appareil, sans enregistrement ni envoi.'));
     const stage = make('div', 'camera-stage');
     const video = make('video');
     video.autoplay = true;
@@ -1057,6 +806,11 @@
       cameraUserRotation = 0;
       redraw();
     }));
+    controls.append(makeButton('Retirer l’image', () => {
+      clearCameraCustomImage();
+      if (cameraRunning) drawCameraObject(Date.now());
+      status.textContent = 'Image retirée.';
+    }));
     content.append(controls);
     const select = make('select');
     select.setAttribute('aria-label', 'Objet 3D');
@@ -1071,13 +825,44 @@
       if (cameraRunning) drawCameraObject(0);
     });
     content.append(select);
+    const fileInput = make('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.setAttribute('aria-label', 'Importer une image pour la caméra');
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      if (typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function' || typeof Image === 'undefined') {
+        status.textContent = 'Import d’image non disponible sur ce navigateur.';
+        return;
+      }
+      clearCameraCustomImage();
+      const request = ++cameraImageRequest;
+      const url = URL.createObjectURL(file);
+      const image = new Image();
+      image.onload = () => {
+        if (request !== cameraImageRequest) {
+          if (typeof URL.revokeObjectURL === 'function') URL.revokeObjectURL(url);
+          return;
+        }
+        cameraCustomImage = {image, url};
+        status.textContent = 'Image ajoutée. Déplace-la avec les gestures.';
+        if (cameraRunning) drawCameraObject(Date.now());
+      };
+      image.onerror = () => {
+        if (request !== cameraImageRequest) return;
+        clearCameraCustomImage();
+        status.textContent = 'Image illisible. Choisis un autre fichier.';
+      };
+      image.src = url;
+    });
+    content.append(fileInput);
     content.append(status);
   }
 
   async function open(type, context) {
     stopTimers();
     if (type === 'camera') return renderCamera(context.content);
-    if (type === 'headset') return renderHeadset(context.content, context);
     if (type === 'messages') return renderMessages(context.content);
     if (type === 'themes') return renderThemes(context.content, context);
     if (type === 'voice') return renderVoiceCommands(context.content);
