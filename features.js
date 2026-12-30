@@ -23,8 +23,18 @@
     button.addEventListener('click', onClick);
     return button;
   };
-  const fetchJson = async url => {
-    const response = await fetch(url);
+  async function fetchWithTimeout(url, options = {}) {
+    const controller = typeof AbortController === 'function' ? new AbortController() : null;
+    const timeout = controller ? setTimeout(() => controller.abort(), 10000) : null;
+    try {
+      const response = await fetch(url, controller ? {...options, signal: controller.signal} : options);
+      return response;
+    } finally {
+      if (timeout !== null) clearTimeout(timeout);
+    }
+  }
+  const fetchJson = async (url, options) => {
+    const response = await fetchWithTimeout(url, options);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
   };
@@ -461,6 +471,7 @@
           image.src = item.thumbnail || item.url;
           image.alt = item.title || query;
           image.loading = 'lazy';
+          image.decoding = 'async';
           link.append(image);
           card.append(link);
           card.append(make('small', '', item.title || query));
@@ -492,7 +503,7 @@
       result.hidden = false;
       result.textContent = 'Groq résume…';
       try {
-        const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        const response = await fetchWithTimeout('https://api.groq.com/openai/v1/chat/completions', {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${groqKey}`,
@@ -799,6 +810,8 @@
 
   globalThis.JarvisFeatures = {
     coreThemes,
+    fetchWithTimeout,
+    fetchJson,
     getCoreTheme: () => coreTheme,
     matchVoiceCommand,
     stopTimers,
