@@ -27,7 +27,7 @@ if (serviceWorker) {
 if (!readme.includes(`« version ${version} »`)) throw new Error('README version mismatch');
 
 const requiredIds = [
-  'orb', 'sommaire', 'menuToggle', 'menuClose', 'quickWeather', 'quickToday',
+  'orb', 'sommaire', 'menuToggle', 'menuClose', 'quickWeather', 'quickToday', 'quickBriefing',
   'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews',
   'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset',
   'groqKey', 'saveGroqKey', 'pageView', 'pageContent', 'versionCounter'

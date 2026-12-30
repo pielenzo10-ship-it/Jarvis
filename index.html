@@ -80,6 +80,15 @@ textarea{min-height:120px;resize:vertical}
 .camera-stage video,.camera-stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .camera-stage canvas{pointer-events:none}
 .headset-stage{background:radial-gradient(circle at 50% 45%,rgba(80,210,255,.16),#02070d 70%)}
+.headset-layout{display:grid;gap:12px}
+.headset-options{display:flex;flex-direction:column;gap:8px;margin:0}
+.headset-options h3{margin:0}
+.headset-options label{color:var(--dim);font-size:.8rem}
+.headset-demo{background:var(--acc);color:var(--bg);font-weight:700}
+@media(min-width:600px){.headset-layout{grid-template-columns:170px minmax(0,1fr);align-items:start}}
+.shortcut-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.shortcut-card{display:flex;align-items:center;gap:8px;min-height:48px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--fg);text-decoration:none}
+.shortcut-card:hover,.shortcut-card:focus-visible{border-color:var(--acc);box-shadow:0 0 12px rgba(111,211,255,.25)}
 .note-item{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .news-categories{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .news-categories button{min-height:44px;padding:8px 12px}
@@ -95,7 +104,7 @@ textarea{min-height:120px;resize:vertical}
 <canvas id="orb" width="600" height="600" aria-hidden="true"></canvas>
 <h1>Jarvis Neural Core</h1>
 <p class="subtitle">Screen 01 · Awakening</p>
-<p id="versionCounter" aria-label="Version de Jarvis">version 32</p>
+<p id="versionCounter" aria-label="Version de Jarvis">version 33</p>
 </header>
 <div id="log" role="log" aria-live="polite" aria-relevant="additions"></div>
 <div id="st" role="status">Clé Groq obligatoire pour utiliser Jarvis.</div>
@@ -114,6 +123,7 @@ textarea{min-height:120px;resize:vertical}
 <div class="sommaire-links">
 <button id="quickWeather" type="button"><span aria-hidden="true">🌤️</span> « Météo »</button>
 <button id="quickToday" type="button"><span aria-hidden="true">📰</span> « Informations d’aujourd’hui »</button>
+<button id="quickBriefing" type="button"><span aria-hidden="true">✨</span> « Briefing du jour »</button>
 <button id="quickMap" type="button"><span aria-hidden="true">🗺️</span> « Carte interactive »</button>
 <button id="quickMessages" type="button"><span aria-hidden="true">💬</span> « Messages »</button>
 <button id="quickThemes" type="button"><span aria-hidden="true">🎨</span> « Thèmes du noyau »</button>
@@ -192,7 +202,7 @@ textarea{min-height:120px;resize:vertical}
   let systemsPaused = false;
   const groqKeyInput = byId('groqKey');
   const groqStatus = byId('groqStatus');
-  const quickButtons = ['quickWeather', 'quickToday', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset'].map(byId);
+  const quickButtons = ['quickWeather', 'quickToday', 'quickBriefing', 'quickMap', 'quickMessages', 'quickThemes', 'quickVoice', 'quickNews', 'quickGames', 'quickCountdown', 'quickImages', 'quickSummarize', 'quickCamera', 'quickHeadset'].map(byId);
   const sommaire = byId('sommaire');
   const menuToggle = byId('menuToggle');
   const menuBackdrop = byId('menuBackdrop');
@@ -482,6 +492,98 @@ textarea{min-height:120px;resize:vertical}
     };
   }
 
+  async function renderBriefing() {
+    pageContent.replaceChildren();
+    const add = (tag, className, text) => {
+      const element = document.createElement(tag);
+      if (className) element.className = className;
+      if (text !== undefined) element.textContent = text;
+      pageContent.append(element);
+      return element;
+    };
+    add('h3', '', 'Ton briefing du jour');
+    add('p', '', new Intl.DateTimeFormat('fr-FR', {dateStyle: 'full'}).format(new Date()));
+    const weatherCard = add('div', 'feature-card', 'Météo : utilise ta position avec ta permission.');
+    const weatherButton = document.createElement('button');
+    weatherButton.type = 'button';
+    weatherButton.className = 'action';
+    weatherButton.textContent = 'Voir la météo';
+    weatherButton.addEventListener('click', () => openPage('weather'));
+    weatherCard.append(weatherButton);
+    const newsCard = add('div', 'feature-card', 'Actualités : chargement…');
+    add('h3', '', 'Raccourcis');
+    const grid = document.createElement('div');
+    grid.className = 'shortcut-grid';
+    pageContent.append(grid);
+    const shortcuts = [
+      ['Google', '🔎', 'https://www.google.com/'],
+      ['YouTube', '▶️', 'https://www.youtube.com/'],
+      ['Spotify', '🎵', 'https://open.spotify.com/'],
+      ['Maps', '🗺️', 'https://www.google.com/maps/'],
+      ['Gmail', '✉️', 'https://mail.google.com/'],
+      ['Notion', 'N', 'https://www.notion.so/'],
+      ['Instagram', '📸', 'https://www.instagram.com/'],
+      ['TikTok', '🎵', 'https://www.tiktok.com/'],
+      ['Agenda', '📅', 'https://calendar.google.com/'],
+      ['GitHub', '⌥', 'https://github.com/']
+    ];
+    for (const [label, icon, url] of shortcuts) {
+      const link = document.createElement('a');
+      link.className = 'shortcut-card';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const iconElement = document.createElement('span');
+      iconElement.textContent = icon;
+      iconElement.setAttribute('aria-hidden', 'true');
+      const labelElement = document.createElement('span');
+      labelElement.textContent = label;
+      link.append(iconElement);
+      link.append(labelElement);
+      grid.append(link);
+    }
+    add('p', '', `${shortcuts.length} raccourcis directs, sans fausse connexion.`);
+    add('h3', '', 'Actions préparées');
+    add('p', '', 'Ces boutons ouvrent les services ; Jarvis n’agit pas à ta place.');
+    const tasks = [
+      ['Trouve un vol pour Lisbonne', '🛫', 'https://www.google.com/travel/flights?q=Flights%20to%20Lisbon'],
+      ['Ouvrir Google Sheets', '📊', 'https://docs.google.com/spreadsheets/'],
+      ['Ouvrir Google Drive', '📁', 'https://drive.google.com/drive/my-drive']
+    ];
+    for (const [label, icon, url] of tasks) {
+      const card = document.createElement('div');
+      card.className = 'feature-card';
+      const link = document.createElement('a');
+      link.className = 'action';
+      link.href = url;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = `${icon} ${label}`;
+      card.append(link);
+      pageContent.append(card);
+    }
+    try {
+      const result = await newsAnswer();
+      newsCard.replaceChildren();
+      const title = document.createElement('h3');
+      title.textContent = result.title;
+      newsCard.append(title);
+      for (const item of result.items.slice(0, 3)) {
+        const article = document.createElement('div');
+        article.className = 'news-item';
+        const link = document.createElement('a');
+        link.href = item.link;
+        link.textContent = item.title;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        article.append(link);
+        newsCard.append(article);
+      }
+    } catch (error) {
+      newsCard.textContent = 'Actualités indisponibles. Réessaie plus tard.';
+    }
+  }
+
   function weatherCity(question) {
     const match = question.match(/(?:m[ée]t[ée]o|temp[ée]rature)(?:\s+(?:à|a|de|pour|en))?\s+(.+)$/i);
     if (!match) return '';
@@ -555,7 +657,7 @@ textarea{min-height:120px;resize:vertical}
     const now = new Date();
 
     if (/\b(aide|que sais tu faire|commandes)\b/.test(q)) {
-      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, ouvrir Messages et préparer des SMS, WhatsApp ou e-mails, et répondre à des questions avec Groq. Dis-moi ce que tu veux faire.'};
+      return {text: 'Je peux donner la météo, préparer un itinéraire, chercher sur le web, YouTube, GitHub, Maps ou Spotify, ouvrir Briefing, Messages ou Casque 3D et préparer des SMS, WhatsApp ou e-mails, et répondre à des questions avec Groq. Dis-moi ce que tu veux faire.'};
     }
     if (/\b(bonjour|salut|coucou|hey)\b/.test(q) && q.length < 40) {
       return {text: 'Bonjour ! Je suis Jarvis. Que veux-tu faire ?'};
@@ -625,12 +727,14 @@ textarea{min-height:120px;resize:vertical}
     homeView.hidden = true;
     pageView.hidden = false;
     pageContent.replaceChildren();
-    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D', headset: 'Casque 3D'};
+    const titles = {weather: 'Météo', today: 'Informations d’aujourd’hui', briefing: 'Briefing du jour', map: 'Carte interactive', messages: 'Messages', themes: 'Thèmes du noyau', voice: 'Commandes vocales', news: 'Actualités par catégorie', games: 'Mini-jeux', countdown: 'Compte à rebours', images: 'Recherche d’images', summarize: 'Résumé de texte', camera: 'Caméra 3D', headset: 'Casque 3D'};
     pageTitle.textContent = titles[type] || 'Jarvis';
     pageContent.textContent = 'Chargement…';
     try {
       if (['messages', 'themes', 'voice', 'news', 'games', 'countdown', 'images', 'summarize', 'camera', 'headset'].includes(type)) {
         await JarvisFeatures.open(type, {content: pageContent, groqKey: groqApiKey, category, reducedMotion, navigate: openPage, redraw: () => { if (reducedMotion) draw(0); }});
+      } else if (type === 'briefing') {
+        await renderBriefing();
       } else if (type === 'map') {
         const result = await mapAnswer();
         pageContent.replaceChildren();
@@ -721,6 +825,7 @@ textarea{min-height:120px;resize:vertical}
 
   byId('quickWeather').addEventListener('click', () => openPage('weather'));
   byId('quickToday').addEventListener('click', () => openPage('today'));
+  byId('quickBriefing').addEventListener('click', () => openPage('briefing'));
   byId('quickMap').addEventListener('click', () => openPage('map'));
   byId('quickMessages').addEventListener('click', () => openPage('messages'));
   byId('quickThemes').addEventListener('click', () => openPage('themes'));
